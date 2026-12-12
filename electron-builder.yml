@@ -1,0 +1,30 @@
+appId: dev.gh0st359.atlas
+productName: Atlas
+artifactName: Atlas-${version}-${os}-${arch}.${ext}
+directories:
+  output: release
+files:
+  - src/**/*
+  - desktop/main.js
+  - desktop/icon.png
+  - desktop/preload.cjs
+  - desktop/dist/**/*
+  - LICENSE
+extraResources:
+  - THIRD-PARTY-NOTICES.txt
+  - LICENSE
+asar: true
+npmRebuild: false
+icon: desktop/icon.png
+mac:
+  category: public.app-category.developer-tools
+  target: [dmg, zip]
+win:
+  target: [nsis, zip]
+linux:
+  executableName: atlas
+  category: Development
+  target: [AppImage, tar.gz]
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true

@@ -17,11 +17,11 @@
   "scripts": {
     "test": "node --test test/*.test.js",
     "start": "node bin/atlas.js",
-    "build": "vite build desktop --base ./",
-    "desktop": "npm run build && electron desktop/main.js",
-    "package": "npm run build && electron-builder --publish never",
+    "desktop": "npm run build:ui && electron desktop/main.js",
+    "package": "npm run build:ui && node scripts/notices.js && electron-builder --publish never",
     "format": "prettier --write src bin desktop/*.js desktop/ui test",
-    "test:desktop": "npm run build && node test/desktop.js"
+    "test:desktop": "npm run build:ui && node test/desktop.js",
+    "build:ui": "vite build desktop --base ./"
   },
   "dependencies": {
     "@aws-sdk/client-bedrock-runtime": "3.1189.0",
