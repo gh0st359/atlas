@@ -1,0 +1,297 @@
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import Ajv from "ajv";
+import { config, home } from "./store.js";
+import { read, change, clip, search } from "./files.js";
+
+export function shell(root, command, signal, emit) {
+  signal.throwIfAborted();
+  const win = process.platform === "win32";
+  return new Promise((resolve, reject) => {
+    const env = Object.fromEntries(
+      Object.entries(process.env).filter(
+        ([k]) =>
+          !/(KEY|TOKEN|PASSWORD|SECRET|CREDENTIAL|ELECTRON_RUN_AS_NODE)/i.test(
+            k,
+          ),
+      ),
+    );
+    const child = spawn(
+      win ? "powershell.exe" : "/bin/sh",
+      win
+        ? ["-NoProfile", "-NonInteractive", "-Command", command]
+        : ["-c", command],
+      {
+        cwd: root,
+        env,
+        detached: !win,
+        windowsHide: true,
+        stdio: ["ignore", "pipe", "pipe"],
+      },
+    );
+    let log = "",
+      sent = 0,
+      timedOut = false;
+    function kill() {
+      if (!child.pid) return;
+      if (win)
+        spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], {
+          windowsHide: true,
+        }).on("error", () => child.kill());
+      else
+        try {
+          process.kill(-child.pid, "SIGKILL");
+        } catch {
+          child.kill();
+        }
+    }
+    const timer = setTimeout(() => {
+      timedOut = true;
+      kill();
+    }, 120000);
+    signal.addEventListener("abort", kill, { once: true });
+    for (const pipe of [child.stdout, child.stderr])
+      pipe.setEncoding("utf8").on("data", (text) => {
+        log = (log + text).slice(-24000);
+        if (sent < 24000) {
+          emit({ type: "output", text: text.slice(0, 24000 - sent) });
+          sent += text.length;
+        }
+      });
+    child.on("error", reject);
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", kill);
+      const result = (timedOut ? "Timed out" : "Exit " + code) + "\n" + log;
+      if (code !== 0 || timedOut) reject(Error(result));
+      else resolve(result);
+    });
+  });
+}
+
+export function skills(root) {
+  const found = new Map();
+  for (const dir of [
+    path.join(home, "skills"),
+    path.join(root, ".agents", "skills"),
+  ]) {
+    if (!fs.existsSync(dir)) continue;
+    const entries = fs.readdirSync(dir, { withFileTypes: true });
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue;
+      try {
+        const name = entry.name;
+        const data = dir.startsWith(home + path.sep)
+          ? fs.readFileSync(path.join(dir, name, "SKILL.md"), "utf8")
+          : read(root, ".agents/skills/" + name + "/SKILL.md");
+        found.set(name, clip(data));
+      } catch {}
+    }
+  }
+  return found;
+}
+const string = { type: "string" },
+  number = { type: "integer", minimum: 1 };
+const schema = (properties, required = Object.keys(properties)) => ({
+  type: "object",
+  properties,
+  required,
+  additionalProperties: false,
+});
+export function toolbox(ctx) {
+  const tools = new Map();
+  const ajv = new Ajv({ strict: false, validateFormats: false });
+  const { session, mode, emit, signal, approve, research, skills } = ctx;
+  const root = session.root;
+  async function permit(detail) {
+    signal.throwIfAborted();
+    if (mode === "edit" && detail.kind === "edit") return;
+    if (!(await approve(detail)))
+      throw Error("Denied by user. Do not retry this action.");
+    signal.throwIfAborted();
+  }
+  function add(name, description, parameters, run) {
+    if (tools.has(name)) throw Error("Duplicate tool " + name);
+    const validate = ajv.compile(parameters);
+    tools.set(name, {
+      schema: { name, description, parameters },
+      async run(args) {
+        if (!validate(args)) throw Error(ajv.errorsText(validate.errors));
+        return clip(await run(args));
+      },
+    });
+  }
+  add(
+    "files",
+    "List workspace files, optionally below a relative directory.",
+    schema({ path: string }, []),
+    (args) => search(root, args),
+  );
+  add(
+    "search",
+    "Find a literal string in workspace files, case insensitive.",
+    schema({ query: string, path: string }, ["query"]),
+    (args) => search(root, args),
+  );
+  add(
+    "read",
+    "Read UTF-8 file, optionally from a 1-based line number.",
+    schema({ path: string, start: number, lines: number }, ["path"]),
+    ({ path, start = 1, lines = 300 }) =>
+      read(root, path)
+        .split("\n")
+        .slice(start - 1, start - 1 + lines)
+        .join("\n") || "(empty)",
+  );
+  add(
+    "plan",
+    "Publish current task list with each step marked pending, active or done.",
+    schema({
+      steps: {
+        type: "array",
+        items: schema({
+          text: string,
+          status: { enum: ["pending", "active", "done"], type: "string" },
+        }),
+        maxItems: 25,
+      },
+    }),
+    ({ steps }) => {
+      session.plan = steps;
+      emit({ type: "plan", steps });
+      return "Plan updated";
+    },
+  );
+  if (skills.size)
+    add(
+      "skill",
+      "Load a named skill for task-specific instructions.",
+      schema({ name: string }),
+      ({ name }) => skills.get(name) || "No such skill",
+    );
+  if (research)
+    add(
+      "research",
+      "Delegate up to three independent questions to parallel read-only workspace agents.",
+      schema({
+        questions: { type: "array", items: string, minItems: 1, maxItems: 3 },
+      }),
+      ({ questions }) => research(questions),
+    );
+  if (mode !== "plan") {
+    add(
+      "write",
+      "Create or replace an entire UTF-8 file. Prefer edit for existing files.",
+      schema({ path: string, content: string }),
+      (args) => change(session, args, permit, signal),
+    );
+    add(
+      "edit",
+      "Replace one unique literal occurrence in a file.",
+      schema({ path: string, oldText: string, newText: string }),
+      (args) => change(session, args, permit, signal),
+    );
+    add(
+      "shell",
+      "Run a local command in the workspace with user approval. 120s timeout.",
+      schema({ command: string }),
+      async ({ command }) => {
+        await permit({
+          kind: "shell",
+          title: "Run command outside the sandbox",
+          detail: command,
+        });
+        return shell(root, command, signal, emit);
+      },
+    );
+    add(
+      "fetch",
+      "Read a public HTTPS page with user approval. No redirects.",
+      schema({ url: string }),
+      async ({ url }) => {
+        const target = new URL(url);
+        if (target.protocol !== "https:") throw Error("Use HTTPS");
+        await permit({
+          kind: "network",
+          title: "Fetch URL",
+          detail: target.href,
+        });
+        const r = await fetch(target, {
+          redirect: "error",
+          signal: AbortSignal.any([signal, AbortSignal.timeout(20000)]),
+        });
+        if (!r.ok) throw Error("HTTP " + r.status);
+        let text = "";
+        for await (const part of r.body) {
+          text += Buffer.from(part).toString();
+          if (text.length > 200000) break;
+        }
+        return text
+          .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, "")
+          .replace(/<[^>]*>/g, " ")
+          .replace(/\s+/g, " ");
+      },
+    );
+  }
+  return { tools, add, permit };
+}
+
+// Only explicitly configured user-level MCP servers can start. No repo-supplied commands.
+export async function mcp(box, ctx, clients) {
+  if (ctx.mode === "plan") return;
+  for (const [id, spec] of Object.entries(config().servers)) {
+    if (spec.disabled) continue;
+    try {
+      const { Client } =
+        await import("@modelcontextprotocol/sdk/client/index.js");
+      const client = new Client({ name: "atlas", version: "0.1.0" });
+      clients.push(client);
+      let transport;
+      if (spec.url) {
+        const { StreamableHTTPClientTransport } =
+          await import("@modelcontextprotocol/sdk/client/streamableHttp.js");
+        transport = new StreamableHTTPClientTransport(new URL(spec.url), {
+          requestInit: { headers: spec.headers },
+        });
+      } else {
+        const { StdioClientTransport } =
+          await import("@modelcontextprotocol/sdk/client/stdio.js");
+        transport = new StdioClientTransport({
+          command: spec.command,
+          args: spec.args,
+          env: spec.env,
+          cwd: ctx.session.root,
+          stderr: "ignore",
+        });
+      }
+      const options = { signal: ctx.signal, timeout: 15000 };
+      await client.connect(transport, options);
+      const { tools } = await client.listTools({}, options);
+      for (const t of tools) {
+        const name = ("mcp_" + id + "_" + t.name)
+          .replace(/[^a-zA-Z0-9_-]/g, "_")
+          .slice(0, 64);
+        box.add(name, t.description || name, t.inputSchema, async (args) => {
+          await box.permit({
+            kind: "mcp",
+            title: id + " · " + t.name,
+            detail: JSON.stringify(args, null, 2),
+          });
+          const result = await client.callTool(
+            { name: t.name, arguments: args },
+            undefined,
+            { signal: ctx.signal },
+          );
+          const text = result.content
+            .map((b) => b.text || JSON.stringify(b))
+            .join("\n");
+          if (result.isError) throw Error(clip(text));
+          return text;
+        });
+      }
+    } catch (e) {
+      ctx.emit({ type: "warning", text: "MCP " + id + ": " + e.message });
+    }
+  }
+}

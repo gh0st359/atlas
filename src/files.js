@@ -1,0 +1,226 @@
+import fs from "node:fs";
+import path from "node:path";
+import { randomUUID } from "node:crypto";
+import { createTwoFilesPatch } from "diff";
+import ignore from "ignore";
+import { hash, home, persist, exclusive } from "./store.js";
+
+const max = 1024 * 1024;
+export function clip(s, limit = 24000) {
+  return s.length > limit ? s.slice(0, limit) + "\n… [truncated]" : s;
+}
+function inside(root, file) {
+  const rel = path.relative(root, file);
+  return (
+    !rel.startsWith(".." + path.sep) && rel !== ".." && !path.isAbsolute(rel)
+  );
+}
+export function resolveFile(root, name) {
+  if (
+    !name ||
+    path.isAbsolute(name) ||
+    name.includes("\0") ||
+    name.includes(":")
+  )
+    throw Error("Use a relative workspace path");
+  const file = path.resolve(root, name);
+  if (!inside(root, file) || inside(home, file) || root === file)
+    throw Error("Outside workspace or protected path");
+  let current = root;
+  for (const part of path.relative(root, file).split(path.sep)) {
+    if (
+      /^(\.git|\.atlas|\.ssh|\.aws|\.env(?:\..*)?|\.npmrc|\.netrc|.*\.(pem|key|p12))$/i.test(
+        part,
+      ) ||
+      /[. ]$/.test(part)
+    )
+      throw Error("Protected path: " + part);
+    current = path.join(current, part);
+    const stat = fs.lstatSync(current, { throwIfNoEntry: false });
+    if (stat?.isSymbolicLink()) throw Error("Symlink traversal is disabled");
+    if (stat && !stat.isFile() && !stat.isDirectory())
+      throw Error("Expected a regular file");
+  }
+  return file;
+}
+export function read(root, name, optional = false) {
+  const file = resolveFile(root, name);
+  const stat = fs.statSync(file, { throwIfNoEntry: false });
+  if (optional && !stat) return null;
+  if (!stat?.isFile()) throw Error("File not found: " + name);
+  if (stat.size > max) throw Error("Text files must be under 1 MiB");
+  const bytes = fs.readFileSync(file);
+  if (bytes.includes(0)) throw Error("Binary file");
+  return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
+    bytes,
+  );
+}
+export function* walk(root, dir = "", budget = { left: 15000 }) {
+  const folder = dir ? resolveFile(root, dir) : root;
+  const ig = ignore().add([
+    ".git/",
+    "node_modules/",
+    "dist/",
+    "target/",
+    "build/",
+    ".venv/",
+    ".next/",
+    "vendor/",
+    "__pycache__/",
+  ]);
+  try {
+    ig.add(read(root, ".gitignore", true) || "");
+  } catch {}
+  function* visit(folder, prefix) {
+    let items;
+    try {
+      items = fs.readdirSync(folder, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const item of items) {
+      if (--budget.left < 0) return;
+      const name = prefix + item.name;
+      if (
+        item.isSymbolicLink() ||
+        ig.ignores(name + (item.isDirectory() ? "/" : ""))
+      )
+        continue;
+      try {
+        resolveFile(root, name);
+      } catch {
+        continue;
+      }
+      if (item.isDirectory())
+        yield* visit(path.join(folder, item.name), name + "/");
+      else if (item.isFile()) yield name;
+    }
+  }
+  yield* visit(
+    folder,
+    dir && dir !== "."
+      ? path.relative(root, folder).split(path.sep).join("/") + "/"
+      : "",
+  );
+}
+export function search(root, { query = "", path: dir = "" }) {
+  const lines = [];
+  let budget = 16000000;
+  for (const file of walk(root, dir === "." ? "" : dir)) {
+    if (!query) {
+      lines.push(file);
+      if (lines.length >= 500) break;
+      continue;
+    }
+    let text;
+    try {
+      text = read(root, file);
+    } catch {
+      continue;
+    }
+    budget -= text.length;
+    const rows = text.split("\n");
+    for (let i = 0; i < rows.length && lines.length < 150; i++) {
+      if (rows[i].toLowerCase().includes(query.toLowerCase()))
+        lines.push(file + ":" + (i + 1) + ": " + clip(rows[i], 300));
+    }
+    if (lines.length >= 150 || budget < 0) {
+      lines.push("… refine search");
+      break;
+    }
+  }
+  return clip(lines.join("\n") || "No matches");
+}
+function replace(root, name, expected, next) {
+  const file = resolveFile(root, name);
+  if (read(root, name, true) !== expected)
+    throw Error("File changed. Read it again first.");
+  if (next === null) return fs.unlinkSync(file);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = file + ".atlas-" + randomUUID();
+  try {
+    const mode = fs.statSync(file, { throwIfNoEntry: false })?.mode ?? 0o644;
+    fs.writeFileSync(tmp, next, { mode, flag: "wx", flush: true });
+    fs.renameSync(tmp, file);
+  } finally {
+    fs.rmSync(tmp, { force: true });
+  }
+}
+export async function change(
+  session,
+  { path: name, content, oldText, newText },
+  permit,
+  signal,
+) {
+  const before = read(session.root, name, true);
+  let after = content;
+  if (oldText !== undefined) {
+    if (
+      !oldText ||
+      before === null ||
+      before.indexOf(oldText) < 0 ||
+      before.indexOf(oldText) !== before.lastIndexOf(oldText)
+    )
+      throw Error("oldText must match exactly once");
+    after = before.replace(oldText, () => newText);
+  }
+  if (before === after) return "Already up to date";
+  if (Buffer.byteLength(after) > max || after.includes("\0"))
+    throw Error("Expected UTF-8 text up to 1 MiB");
+  const patch = createTwoFilesPatch(
+    "a/" + name,
+    "b/" + name,
+    before || "",
+    after,
+    "",
+    "",
+    { timeout: 1000 },
+  );
+  if (!patch || patch.length > 200000)
+    throw Error("Diff too large. Use smaller edits.");
+  await permit({
+    kind: "edit",
+    title: (before === null ? "Create " : "Edit ") + name,
+    detail: patch,
+  });
+  signal.throwIfAborted();
+  replace(session.root, name, before, after);
+  session.changes.push({ name, before, afterHash: hash(after), patch });
+  return "Saved " + name;
+}
+export async function undo(session) {
+  return exclusive(session, () => {
+    const last = session.changes.at(-1);
+    if (!last) throw Error("No Atlas file edits to undo");
+    const current = read(session.root, last.name);
+    if (hash(current) !== last.afterHash)
+      throw Error("File changed since this edit. Undo cancelled.");
+    replace(session.root, last.name, current, last.before);
+    session.changes.pop();
+    session.messages.push({
+      role: "notice",
+      text: "Undid edit to " + last.name,
+    });
+    persist(session);
+    return last.name;
+  });
+}
+export function attachments(root, names) {
+  let extra = "",
+    images = [];
+  for (const name of names) {
+    const file = resolveFile(root, name);
+    const ext = path.extname(file).slice(1).toLowerCase();
+    if (["png", "jpeg", "jpg", "webp"].includes(ext)) {
+      if (images.length >= 4 || fs.statSync(file).size > 4 * max)
+        throw Error("Attach up to four images, max 4 MiB each");
+      images.push({
+        mime: "image/" + (ext === "jpg" ? "jpeg" : ext),
+        data: fs.readFileSync(file, "base64"),
+      });
+    } else extra += "\n\n--- " + name + " ---\n" + read(root, name);
+    if (extra.length > 60000)
+      throw Error("Attached text exceeds 60,000 characters");
+  }
+  return { extra, images };
+}
