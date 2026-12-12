@@ -1,0 +1,477 @@
+#!/usr/bin/env node
+import { parseArgs, stripVTControlCharacters } from "node:util";
+import { readFileSync } from "node:fs";
+import { basename } from "node:path";
+import { createInterface } from "node:readline/promises";
+import { Writable } from "node:stream";
+import { stdin, stdout, stderr } from "node:process";
+import {
+  catalog,
+  registry,
+  connect,
+  disconnect,
+  discover,
+} from "../src/models.js";
+import {
+  configPath,
+  configure,
+  config,
+  fresh,
+  workspace,
+  open,
+  sessions,
+  fork,
+  remember,
+} from "../src/store.js";
+import {
+  run,
+  totals,
+  transcript,
+  modes,
+  efforts,
+  visible,
+} from "../src/agent.js";
+import { undo, walk } from "../src/files.js";
+import { skills } from "../src/tools.js";
+
+const tty = !!(stdout.isTTY && stdin.isTTY);
+const paint = (n, s) =>
+  tty && !process.env.NO_COLOR ? "\x1b[" + n + "m" + s + "\x1b[0m" : s;
+const blue = (s) => paint("38;5;75", s),
+  dim = (s) => paint("38;5;245", s),
+  strong = (s) => paint("1", s);
+const clean = (s) =>
+  stripVTControlCharacters(String(s)).replace(
+    /[\x00-\x08\x0b-\x1f\x7f-\x9f]/g,
+    "",
+  );
+const say = (...args) => console.log(...args);
+const help =
+  strong("Atlas") +
+  "   " +
+  dim("Local workspace agent") +
+  "\n" +
+  "  atlas                       Start an interactive session\n" +
+  '  atlas "task"                Run once (also accepts stdin)\n' +
+  "  atlas login [provider]      Connect a provider or custom endpoint\n" +
+  "  atlas models [provider]     List model IDs (--refresh to discover)\n" +
+  "  atlas sessions              List saved conversations\n" +
+  "  atlas logout <provider>     Remove stored credentials / custom endpoint\n\n" +
+  "  -m, --model provider/id     Override the model\n" +
+  "  -C, --cwd path              Select a workspace\n" +
+  "  -c, --continue              Resume the latest session\n" +
+  "  -r, --resume id             Resume a session by ID or prefix\n" +
+  "  -f, --file path             Attach text or image (repeatable)\n" +
+  "      --mode agent|plan|edit  Ask first, read only, or auto-approve file edits\n" +
+  "      --reasoning level       off, low, medium or high\n" +
+  "      --steps number          Model request limit (default 30)\n" +
+  "      --json                  Stream JSON lines. Never prompts for approval.\n";
+const commands = {
+  "/new": "Start fresh",
+  "/resume": "Switch sessions",
+  "/fork": "Branch this conversation",
+  "/model": "Switch models",
+  "/login": "Connect a provider",
+  "/mode": "Agent, plan, or edit",
+  "/reasoning": "Set reasoning effort",
+  "/attach": "Add a workspace file",
+  "/changes": "Show file patches",
+  "/undo": "Revert last file edit",
+  "/history": "Render transcript",
+  "/skills": "List skills and MCP servers",
+  "/help": "Show shortcuts",
+  "/exit": "Close Atlas",
+};
+let rl,
+  muted = false,
+  controller;
+function terminal() {
+  const output = new Writable({
+    write(data, enc, cb) {
+      if (!muted) stdout.write(data);
+      cb();
+    },
+  });
+  output.columns = stdout.columns;
+  stdout.on("resize", () => {
+    output.columns = stdout.columns;
+    output.emit("resize");
+  });
+  rl = createInterface({
+    input: stdin,
+    output,
+    terminal: true,
+    historySize: 200,
+    removeHistoryDuplicates: true,
+    completer: (line) => {
+      let choices = Object.keys(commands);
+      if (line.startsWith("/attach "))
+        choices = [...walk(root)].map((x) => "/attach " + x);
+      if (line.startsWith("/model "))
+        choices = allModels().map((x) => "/model " + x);
+      return [choices.filter((s) => s.startsWith(line)), line];
+    },
+  });
+  rl.on("SIGINT", () => {
+    if (controller) controller.abort();
+    else {
+      say();
+      rl.close();
+      process.exit(0);
+    }
+  });
+}
+let root;
+async function ask(label, secret = false) {
+  if (!rl) throw Error("Requires an interactive terminal");
+  if (secret) {
+    stdout.write(label);
+    muted = true;
+  }
+  try {
+    return (
+      await rl.question(
+        secret ? "" : label,
+        controller ? { signal: controller.signal } : {},
+      )
+    ).trim();
+  } finally {
+    if (secret) {
+      muted = false;
+      rl.history.length = 0;
+      say();
+    }
+  }
+}
+async function choose(title, items, free = false) {
+  say("\n" + strong(title));
+  items.forEach((s, i) =>
+    say(dim(String(i + 1).padStart(3)) + "  " + clean(s)),
+  );
+  const input = await ask(
+    blue("  › ") + dim(free ? "Number or value  " : "Number  "),
+  );
+  if (!input) return;
+  const selected = items[Number(input) - 1] || items.find((s) => s === input);
+  if (!selected && !free) throw Error("Invalid selection");
+  return selected || input;
+}
+function allModels(filter) {
+  return catalog()
+    .providers.filter((p) => !filter || p.id === filter)
+    .flatMap((p) => p.models.map((m) => p.id + "/" + m));
+}
+async function login(id) {
+  const list = [...registry().keys(), "custom"];
+  id = id || (await choose("Connect a provider", list));
+  if (!id) return;
+  let baseUrl,
+    api,
+    p = registry().get(id);
+  if (id === "custom") {
+    id = await ask("Short name  ");
+    baseUrl = await ask("Base URL including API version  ");
+    api = await choose("Protocol", catalog().protocols);
+  } else if (!p) throw Error("Unknown provider");
+  const model = await choose("Model ID", p?.models || [], true);
+  if (!model) return;
+  const key = ["bedrock", "ollama", "lmstudio"].includes(id)
+    ? ""
+    : await ask("API key (hidden, Enter to skip)  ", true);
+  connect({ id, baseUrl, api, model, key });
+  say(blue("  ✓ ") + clean(id + "/" + model) + dim("  ·  " + configPath));
+  return id + "/" + model;
+}
+function patch(text) {
+  return clean(text)
+    .split("\n")
+    .map((l) =>
+      l.startsWith("+") ? paint(32, l) : l.startsWith("-") ? paint(31, l) : l,
+    )
+    .join("\n");
+}
+async function history(s) {
+  const { marked } = await import("marked");
+  const { markedTerminal } = await import("marked-terminal");
+  marked.use(markedTerminal({ width: Math.min(stdout.columns || 90, 100) }));
+  say(marked.parse(clean(transcript(s))));
+}
+function resume(prefix) {
+  const choices = sessions(root).filter((s) => s.id.startsWith(prefix));
+  if (choices.length !== 1)
+    throw Error("Provide a unique session ID. See atlas sessions.");
+  return open(root, choices[0].id);
+}
+async function main() {
+  const { values: o, positionals: a } = parseArgs({
+    allowPositionals: true,
+    options: {
+      help: { type: "boolean", short: "h" },
+      version: { type: "boolean", short: "v" },
+      cwd: { type: "string", short: "C" },
+      model: { type: "string", short: "m" },
+      resume: { type: "string", short: "r" },
+      continue: { type: "boolean", short: "c" },
+      mode: { type: "string" },
+      steps: { type: "string" },
+      reasoning: { type: "string" },
+      json: { type: "boolean" },
+      refresh: { type: "boolean" },
+      file: { type: "string", short: "f", multiple: true },
+    },
+  });
+  if (o.help) return say(help);
+  if (o.version) return say("atlas 0.1.0");
+  root = workspace(o.cwd || process.cwd());
+  const [cmd, arg] = a;
+  if (cmd === "models") {
+    if (o.refresh) {
+      if (!arg) throw Error("Specify a provider");
+      await discover(arg);
+    }
+    return say(
+      o.json ? JSON.stringify(allModels(arg)) : allModels(arg).join("\n"),
+    );
+  }
+  if (cmd === "sessions")
+    return say(
+      o.json
+        ? JSON.stringify(sessions(root))
+        : sessions(root)
+            .map((s) => s.id + "  " + clean(s.title))
+            .join("\n"),
+    );
+  if (cmd === "logout" && arg) return disconnect(arg);
+  if (tty && !o.json) terminal();
+  if (cmd === "login") return login(arg);
+  let session = o.resume
+    ? resume(o.resume)
+    : o.continue && sessions(root).length
+      ? open(root, sessions(root)[0].id)
+      : fresh(root);
+  let model = o.model || session.model || catalog().selected,
+    mode = o.mode || "agent",
+    files = o.file || [],
+    reasoning = o.reasoning || catalog().reasoning;
+  async function send(prompt) {
+    controller = new AbortController();
+    const abort = () => controller?.abort();
+    process.on("SIGINT", abort);
+    let line = false,
+      timer;
+    function clear() {
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+        stdout.write("\r\x1b[2K");
+      }
+    }
+    const emit = (e) => {
+      if (o.json) {
+        if (e.type === "message")
+          e = {
+            type: "message",
+            message: visible({ messages: [e.message], changes: [] })
+              .messages[0],
+          };
+        return say(JSON.stringify(e));
+      }
+      if (e.type !== "output") clear();
+      if (e.type === "delta") {
+        stdout.write(clean(e.text));
+        line = true;
+      }
+      if (e.type === "message" && line) {
+        say();
+        line = false;
+      }
+      if (e.type === "warning") stderr.write(clean(e.text) + "\n");
+      if (!rl) return;
+      if (e.type === "status") {
+        let i = 0;
+        const draw = () =>
+          stdout.write(
+            "\r" +
+              blue("  " + "◐◓◑◒"[i++ % 4]) +
+              " " +
+              dim(clean(e.text) + "  ·  Ctrl+C to stop"),
+          );
+        draw();
+        timer = setInterval(draw, 150);
+      }
+      if (e.type === "tool") {
+        const { name, args } = e.call;
+        say(
+          blue("  ↳ ") +
+            clean(name) +
+            "  " +
+            dim(
+              clean(args?.path || args?.query || args?.command || "").slice(
+                0,
+                100,
+              ),
+            ),
+        );
+      }
+      if (e.type === "worker") say(dim("    ◇ " + clean(e.text)));
+      if (e.type === "message" && e.message.error)
+        say(paint(31, clean(e.message.text).slice(-600)));
+      if (e.type === "plan")
+        for (const s of e.steps)
+          say(
+            blue("    " + { pending: "○", active: "◉", done: "✓" }[s.status]) +
+              " " +
+              clean(s.text),
+          );
+    };
+    const approve = async (d) => {
+      if (!rl) return false;
+      say(
+        "\n" +
+          strong(clean(d.title)) +
+          "\n" +
+          (d.kind === "edit" ? patch(d.detail) : clean(d.detail)),
+      );
+      return /^y(es)?$/i.test(await ask(blue("Allow once? ") + dim("[y/N] ")));
+    };
+    try {
+      await run(session, {
+        prompt,
+        files,
+        model,
+        mode,
+        reasoning,
+        steps: Number(o.steps || 30),
+        emit,
+        approve,
+        signal: controller.signal,
+      });
+      if (o.json)
+        say(
+          JSON.stringify({
+            type: "done",
+            session: session.id,
+            tokens: totals(session),
+          }),
+        );
+      files = [];
+    } finally {
+      clear();
+      if (line) say();
+      controller = null;
+      process.off("SIGINT", abort);
+    }
+  }
+  let prompt = a.join(" ");
+  if (!stdin.isTTY) prompt = (prompt + "\n" + readFileSync(0, "utf8")).trim();
+  if (prompt) return send(prompt);
+  if (!rl) return say(help);
+  remember(root);
+  say(
+    "\n" +
+      blue("  ◢◤") +
+      strong("  Atlas") +
+      dim("    " + clean(basename(root)) + "  /  " + session.id.slice(0, 8)),
+  );
+  say(
+    dim(
+      "  Describe a task or type /help    Tab to complete    Ctrl+C to stop\n",
+    ),
+  );
+  if (session.messages.length) await history(session);
+  while (true) {
+    try {
+      say(dim("  ─".padEnd(Math.min(stdout.columns - 2, 90), "─")));
+      say(
+        "  " +
+          blue(mode) +
+          "  " +
+          clean(model || "No model · /login") +
+          dim(
+            "  ·  " +
+              totals(session).toLocaleString() +
+              " tokens" +
+              (files.length ? "  ·  " + files.length + " attached" : ""),
+          ),
+      );
+      let line = await ask(blue("  › "));
+      while (line.endsWith("\\"))
+        line = line.slice(0, -1) + "\n" + (await ask(dim("  │ ")));
+      if (!line) continue;
+      if (!line.startsWith("/")) {
+        if (!model) model = await login();
+        if (model) await send(line);
+        continue;
+      }
+      const [name, ...rest] = line.split(" "),
+        arg = rest.join(" ");
+      if (name === "/exit" || name === "/quit") break;
+      else if (name === "/help")
+        for (const [k, v] of Object.entries(commands))
+          say("  " + blue(k.padEnd(14)) + v);
+      else if (name === "/login") model = (await login(arg)) || model;
+      else if (name === "/mode") {
+        const value = arg || (await choose("Mode", modes));
+        if (modes.includes(value)) mode = value;
+      } else if (name === "/reasoning") {
+        const value = arg || (await choose("Reasoning", efforts));
+        if (efforts.includes(value)) reasoning = value;
+      } else if (name === "/model") {
+        const id = arg
+          ? null
+          : await choose("Provider", [...registry().keys()]);
+        const value =
+          arg || (id && (await choose("Model", allModels(id), true)));
+        if (value) {
+          model = value.includes("/") ? value : id + "/" + value;
+          configure((c) => (c.model = model));
+        }
+      } else if (name === "/new") {
+        session = fresh(root);
+        files = [];
+      } else if (name === "/resume") {
+        const list = sessions(root).map(
+          (s) => s.id.slice(0, 8) + "  " + s.title,
+        );
+        const value = arg || (list.length && (await choose("Sessions", list)));
+        if (value) {
+          session = resume(value.split(" ")[0]);
+          files = [];
+          model = session.model || model;
+          await history(session);
+        }
+      } else if (name === "/fork") {
+        session = fork(session);
+        say("Forked · " + session.id);
+      } else if (name === "/history") await history(session);
+      else if (name === "/attach") {
+        if (arg) files.push(arg);
+        else files = [];
+        say(clean(files.join(", ")) || "Attachments cleared");
+      } else if (name === "/changes")
+        say(
+          session.changes.map((c) => patch(c.patch)).join("\n") ||
+            "No Atlas edits",
+        );
+      else if (name === "/undo") say("Restored " + clean(await undo(session)));
+      else if (name === "/skills")
+        say(
+          "Skills  " +
+            clean([...skills(root).keys()].join(", ")) +
+            "\nMCP     " +
+            clean(Object.keys(config().servers).join(", ")),
+        );
+      else say(dim("  Unknown command. Try /help"));
+    } catch (e) {
+      say(paint(31, "  " + clean(e.message)));
+    }
+  }
+}
+try {
+  await main();
+} catch (e) {
+  stderr.write(clean(e.message) + "\n");
+  process.exitCode = 1;
+} finally {
+  rl?.close();
+}

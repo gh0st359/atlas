@@ -1,0 +1,214 @@
+import { test, after } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import http from "node:http";
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "atlas-"));
+const root = fs.realpathSync(dir);
+process.env.ATLAS_HOME = path.join(root, ".data");
+const { fresh, open, fork, sessions, persist, exclusive, configure } =
+  await import("../src/store.js");
+const { run, context, totals } = await import("../src/agent.js");
+const { connect, lookup } = await import("../src/models.js");
+const { read, undo } = await import("../src/files.js");
+const { complete, request } = await import("../src/protocols.js");
+const queue = [],
+  sent = [];
+const server = http.createServer(async (req, res) => {
+  let body = "";
+  for await (const c of req) body += c;
+  sent.push({
+    body: JSON.parse(body),
+    url: req.url,
+    auth: req.headers.authorization,
+  });
+  res.writeHead(200, { "content-type": "text/event-stream" });
+  for (const event of queue.shift() || []) {
+    const buf = Buffer.from("data: " + JSON.stringify(event) + "\r\n\r\n");
+    res.write(buf.subarray(0, 13));
+    res.write(buf.subarray(13));
+  }
+  res.end("data: [DONE]\n\n");
+});
+await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+const baseUrl = "http://127.0.0.1:" + server.address().port;
+connect({ id: "fixture", baseUrl, key: "example", model: "testing" });
+const model = "fixture/testing";
+after(() => {
+  server.close();
+  fs.rmSync(root, { recursive: true, force: true });
+});
+const delta = (delta, finish_reason = null) => ({
+  choices: [{ delta, finish_reason }],
+});
+const answer = (s) => [
+  delta({ content: s }, "stop"),
+  { usage: { prompt_tokens: 12, completion_tokens: 2 } },
+];
+const call = (name, args) => {
+  const raw = JSON.stringify(args);
+  return [
+    delta({
+      tool_calls: [
+        { id: "a", index: 0, function: { name, arguments: raw.slice(0, 4) } },
+      ],
+    }),
+    delta(
+      { tool_calls: [{ index: 0, function: { arguments: raw.slice(4) } }] },
+      "tool_calls",
+    ),
+  ];
+};
+test("stream → tool → approval → write → continue → resume → undo", async () => {
+  const session = fresh(root),
+    events = [];
+  queue.push(
+    call("write", { path: "hello.txt", content: "Hello 🌍" }),
+    answer("Created 🌍"),
+  );
+  const result = await run(session, {
+    model,
+    prompt: "greet",
+    emit: (e) => events.push(e),
+    approve: async (a) => a.detail.includes("+Hello"),
+  });
+  assert.equal(sent[0].auth, "Bearer example");
+  assert.equal(sent[1].body.messages.at(-1).content, "Saved hello.txt");
+  assert.equal(result, "Created 🌍");
+  assert.equal(read(root, "hello.txt"), "Hello 🌍");
+  assert.equal(events.find((e) => e.type === "delta").text, result);
+  assert.equal(totals(session), 14);
+  const restored = open(root, sessions(root)[0].id);
+  assert.equal(fork(restored).changes.length, 0);
+  await undo(restored);
+  assert.equal(fs.existsSync(path.join(root, "hello.txt")), false);
+  assert.throws(() => exclusive(session, () => {}), /changed elsewhere/);
+});
+test("denials and plan mode cannot mutate workspace", async () => {
+  for (const mode of ["agent", "plan"]) {
+    queue.push(
+      call("write", { path: "denied", content: "no" }),
+      answer("Stopped"),
+    );
+    await run(fresh(root), { model, mode, prompt: "do it" });
+    assert.match(
+      sent.at(-1).body.messages.at(-1).content,
+      /Denied|unavailable/,
+    );
+    assert.ok(!fs.existsSync(path.join(root, "denied")));
+    if (mode === "plan")
+      assert.ok(
+        !sent.at(-1).body.tools.some((t) => t.function.name === "shell"),
+      );
+  }
+});
+test("undo refuses to overwrite outside changes", async () => {
+  const session = fresh(root);
+  queue.push(call("write", { path: "a", content: "hi" }), answer("ok"));
+  await run(session, { prompt: "write", mode: "edit", model });
+  fs.writeFileSync(path.join(root, "a"), "mine");
+  await assert.rejects(undo(session), /changed/);
+  assert.equal(read(root, "a"), "mine");
+});
+test("blocks secrets, traversal, symlinks and absolute paths", () => {
+  for (const name of [
+    ".env",
+    "../secret",
+    "/etc/passwd",
+    ".data/config.json",
+    ".git/config",
+  ])
+    assert.throws(() => read(root, name, true));
+  fs.symlinkSync(root, path.join(root, "link"), "junction");
+  assert.throws(() => read(root, "link/a"), /Symlink/);
+});
+test("broken streams fail without accepting partial tool calls", async () => {
+  queue.push([delta({ content: "partial" })]);
+  await assert.rejects(
+    run(fresh(root), { model, prompt: "break" }),
+    /ended early/,
+  );
+});
+test("adapters preserve provider tool call IDs and usage", async () => {
+  const ctx = {
+    system: "test",
+    messages: [{ role: "user", text: "go" }],
+    tools: [],
+  };
+  for (const [api, frames] of Object.entries({
+    anthropic: [
+      {
+        type: "content_block_start",
+        index: 0,
+        content_block: { type: "tool_use", name: "read", id: "id" },
+      },
+      {
+        index: 0,
+        delta: { type: "input_json_delta", partial_json: '{"path":"a"}' },
+      },
+      { type: "message_stop" },
+    ],
+    responses: [
+      {
+        type: "response.completed",
+        response: {
+          output: [
+            {
+              type: "function_call",
+              call_id: "id",
+              name: "read",
+              arguments: '{"path":"a"}',
+            },
+          ],
+        },
+      },
+    ],
+    gemini: [
+      {
+        candidates: [
+          {
+            finishReason: "STOP",
+            content: {
+              parts: [
+                {
+                  functionCall: { name: "read", args: { path: "a" } },
+                  thoughtSignature: "signed",
+                },
+              ],
+            },
+          },
+        ],
+      },
+    ],
+  })) {
+    const p = { ...lookup(model), api };
+    queue.push(frames);
+    const m = await complete(p, ctx, new AbortController().signal, () => {});
+    assert.deepEqual(m.calls[0].args, { path: "a" });
+    const result = {
+      role: "tool",
+      name: "read",
+      id: m.calls[0].id,
+      text: "result",
+    };
+    const [, payload] = request(p, {
+      ...ctx,
+      messages: [...ctx.messages, m, result],
+    });
+    assert.match(JSON.stringify(payload), api === "gemini" ? /signed/ : /"id"/);
+  }
+});
+test("parallel readers answer without edit privileges", async () => {
+  const s = fresh(root);
+  queue.push(
+    call("research", { questions: ["first", "second"] }),
+    answer("one"),
+    answer("two"),
+    answer("both"),
+  );
+  await run(s, { model, prompt: "investigate" });
+  assert.equal(s.workerTokens, 28);
+  assert.match(s.messages[2].text, /one|two/);
+  assert.ok(!context(s, 10).some((m) => m.role === "tool"));
+});
