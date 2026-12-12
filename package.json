@@ -23,12 +23,13 @@
     "format": "prettier --write src bin desktop/*.js desktop/ui test"
   },
   "dependencies": {
-    "@earendil-works/pi-ai": "1.10.0",
-    "@earendil-works/pi-tui": "1.10.0",
+    "@aws-sdk/client-bedrock-runtime": "3.1189.0",
     "@modelcontextprotocol/sdk": "1.32.2",
     "ajv": "8.20.0",
     "diff": "9.0.0",
     "ignore": "7.0.17",
+    "marked": "18.4.1",
+    "marked-terminal": "8.0.2",
     "proper-lockfile": "4.1.2"
   },
   "devDependencies": {
@@ -44,5 +45,9 @@
     "react-markdown": "10.1.0",
     "remark-gfm": "4.0.1",
     "vite": "8.4.2"
-  }
+  },
+  "private": true,
+  "license": "UNLICENSED",
+  "author": "gh0st359",
+  "main": "desktop/main.js"
 }

@@ -1,181 +1,265 @@
-import { builtinModels } from "@earendil-works/pi-ai/providers/all";
-import { createProvider, envApiKeyAuth } from "@earendil-works/pi-ai";
-import { openAICompletionsApi } from "@earendil-works/pi-ai/api/openai-completions.lazy";
-import { openAIResponsesApi } from "@earendil-works/pi-ai/api/openai-responses.lazy";
-import { anthropicMessagesApi } from "@earendil-works/pi-ai/api/anthropic-messages.lazy";
-import lockfile from "proper-lockfile";
-import { mkdirSync } from "node:fs";
-import { config, configure, configPath, home } from "./store.js";
+import { config, configure } from "./store.js";
 
-export const credentials = {
-  async read(id) {
-    return config().keys[id];
-  },
-  async list() {
-    return Object.entries(config().keys).map(([providerId, { type }]) => ({
-      providerId,
-      type,
-    }));
-  },
-  async modify(id, fn) {
-    mkdirSync(home, { recursive: true, mode: 0o700 });
-    const release = await lockfile.lock(configPath + ".oauth", {
-      realpath: false,
-      retries: { retries: 40, minTimeout: 100, maxTimeout: 500 },
-    });
-    try {
-      const next = await fn(await this.read(id));
-      configure((c) => {
-        if (next) c.keys[id] = next;
-        else delete c.keys[id];
-      });
-      return next;
-    } finally {
-      await release();
-    }
-  },
-  async delete(id) {
-    return this.modify(id, async () => undefined);
-  },
+// Catalog entries are hints for offline setup. A model ID is never restricted to this list.
+const presets = {
+  openai: [
+    "OpenAI",
+    "https://api.openai.com/v1",
+    "gpt-5-mini gpt-5 gpt-4.1 gpt-4o o3",
+    "responses",
+  ],
+  anthropic: [
+    "Anthropic",
+    "https://api.anthropic.com/v1",
+    "claude-sonnet-4-6 claude-opus-4-6 claude-haiku-4-5",
+    "anthropic",
+  ],
+  google: [
+    "Google Gemini",
+    "https://generativelanguage.googleapis.com/v1beta",
+    "gemini-2.5-flash gemini-2.5-pro gemini-3-flash-preview",
+    "gemini",
+    "GEMINI_API_KEY",
+  ],
+  deepseek: [
+    "DeepSeek",
+    "https://api.deepseek.com",
+    "deepseek-chat deepseek-reasoner deepseek-v4-flash deepseek-v4-pro",
+  ],
+  openrouter: [
+    "OpenRouter",
+    "https://openrouter.ai/api/v1",
+    "openrouter/auto anthropic/claude-sonnet-4.6 openai/gpt-5-mini",
+  ],
+  ollama: [
+    "Ollama",
+    "http://localhost:11434/v1",
+    "qwen3-coder:latest llama3.2:latest",
+  ],
+  lmstudio: ["LM Studio", "http://localhost:1234/v1", "local-model"],
+  bedrock: ["Amazon Bedrock", "", "us.anthropic.claude-sonnet-4-6", "bedrock"],
+  xai: ["xAI", "https://api.x.ai/v1", "grok-4 grok-4-fast-reasoning"],
+  groq: [
+    "Groq",
+    "https://api.groq.com/openai/v1",
+    "openai/gpt-oss-120b llama-3.3-70b-versatile",
+  ],
+  mistral: [
+    "Mistral",
+    "https://api.mistral.ai/v1",
+    "mistral-large-latest codestral-latest devstral-latest",
+  ],
+  together: [
+    "Together AI",
+    "https://api.together.xyz/v1",
+    "Qwen/Qwen3-Coder-480B-A35B-Instruct-FP8",
+  ],
+  fireworks: [
+    "Fireworks",
+    "https://api.fireworks.ai/inference/v1",
+    "accounts/fireworks/models/gpt-oss-120b",
+  ],
+  cerebras: ["Cerebras", "https://api.cerebras.ai/v1", "gpt-oss-120b"],
+  huggingface: [
+    "Hugging Face",
+    "https://router.huggingface.co/v1",
+    "Qwen/Qwen3-32B",
+    "chat",
+    "HF_TOKEN",
+  ],
+  nvidia: [
+    "NVIDIA NIM",
+    "https://integrate.api.nvidia.com/v1",
+    "meta/llama-3.3-70b-instruct",
+  ],
+  moonshot: [
+    "Moonshot AI",
+    "https://api.moonshot.ai/v1",
+    "kimi-k2.5 kimi-k2-thinking",
+  ],
+  zai: ["Z.ai", "https://api.z.ai/api/paas/v4", "glm-4.7 glm-5"],
+  minimax: [
+    "MiniMax",
+    "https://api.minimax.io/v1",
+    "MiniMax-M2.5 MiniMax-M2.1",
+  ],
+  qwen: [
+    "Alibaba Cloud",
+    "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+    "qwen3-coder-plus qwen-plus",
+    "chat",
+    "DASHSCOPE_API_KEY",
+  ],
+  perplexity: ["Perplexity", "https://api.perplexity.ai", "sonar-pro sonar"],
+  github: [
+    "GitHub Models",
+    "https://models.github.ai/inference",
+    "openai/gpt-4.1",
+    "chat",
+    "GITHUB_TOKEN",
+  ],
+  vercel: [
+    "Vercel AI Gateway",
+    "https://ai-gateway.vercel.sh/v1",
+    "anthropic/claude-sonnet-4.6",
+    "chat",
+    "AI_GATEWAY_API_KEY",
+  ],
+  cohere: [
+    "Cohere",
+    "https://api.cohere.com/compatibility/v1",
+    "command-a-03-2025",
+  ],
+  sambanova: ["SambaNova", "https://api.sambanova.ai/v1", "DeepSeek-R1"],
+  nebius: ["Nebius", "https://api.studio.nebius.ai/v1", "openai/gpt-oss-120b"],
+  opencode: ["OpenCode Zen", "https://opencode.ai/zen/v1", "glm-4.7"],
+  siliconflow: [
+    "SiliconFlow",
+    "https://api.siliconflow.com/v1",
+    "deepseek-ai/DeepSeek-V3",
+  ],
 };
-const apis = {
-  "openai-completions": openAICompletionsApi,
-  "openai-responses": openAIResponsesApi,
-  "anthropic-messages": anthropicMessagesApi,
-};
-function custom(
-  provider,
-  { baseUrl, models, api = "openai-completions", env, headers },
-) {
-  if (
-    !/^[a-z][a-z0-9_-]*$/.test(provider) ||
-    provider in Object.prototype ||
-    !Object.hasOwn(apis, api)
-  )
-    throw Error("Invalid provider or API");
-  const url = new URL(baseUrl);
-  if (
-    !["https:", "http:"].includes(url.protocol) ||
-    url.username ||
-    url.password
-  )
-    throw Error("Use an HTTP(S) endpoint without embedded credentials");
-  return createProvider({
-    id: provider,
-    baseUrl,
-    headers,
-    api: apis[api](),
-    auth: {
-      apiKey: env
-        ? envApiKeyAuth(provider, [env])
-        : {
-            name: provider,
-            resolve: async () => ({
-              auth: {
-                apiKey: (await credentials.read(provider))?.key || "local",
-              },
-            }),
-          },
-    },
-    models: models.map(
-      ({
-        id,
-        contextWindow = 32768,
-        maxTokens = 8192,
-        reasoning = false,
-        vision = false,
-        compat,
-        cost,
-      }) => {
-        if (!id?.trim()) throw Error("A model ID is required");
-        return {
-          provider,
-          id,
-          name: id,
-          api,
-          baseUrl,
-          contextWindow,
-          maxTokens,
-          reasoning,
-          compat,
-          input: vision ? ["text", "image"] : ["text"],
-          cost: cost ?? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-        };
-      },
-    ),
-  });
-}
-export function registry() {
-  const models = builtinModels({ credentials });
-  for (const [id, spec] of Object.entries(config().providers)) {
-    if (models.getProvider(id))
-      throw Error("Custom provider conflicts with " + id);
-    models.setProvider(custom(id, spec));
+export const protocols = ["chat", "responses", "anthropic", "gemini", "azure"];
+export function registry(c = config()) {
+  const result = new Map();
+  for (const [
+    id,
+    [name, baseUrl, options, api = "chat", env = id.toUpperCase() + "_API_KEY"],
+  ] of Object.entries(presets)) {
+    result.set(id, { id, name, baseUrl, models: options.split(" "), api, env });
   }
-  return models;
+  for (const [id, spec] of Object.entries(c.providers)) {
+    if (result.has(id)) throw Error("Provider name already used: " + id);
+    result.set(id, { name: id, api: "chat", ...spec, id });
+  }
+  for (const p of result.values()) {
+    p.key = process.env[p.env] || c.keys[p.id];
+    p.ready =
+      !!p.key ||
+      !!p.keyless ||
+      (p.api === "bedrock" &&
+        !!(
+          process.env.AWS_PROFILE ||
+          process.env.AWS_ACCESS_KEY_ID ||
+          process.env.AWS_REGION
+        ));
+    const selected = c.model?.startsWith(p.id + "/")
+      ? [c.model.slice(p.id.length + 1)]
+      : [];
+    p.models = [
+      ...new Set([...selected, ...(c.discovered?.[p.id] || []), ...p.models]),
+    ];
+  }
+  return result;
 }
-export const ref = (m) => m.provider + "/" + m.id;
-export async function catalog(models = registry()) {
-  const providers = await Promise.all(
-    models
-      .getProviders()
-      .filter((p) => p.getModels().length)
-      .map(async (p) => ({
-        id: p.id,
-        name: p.name,
-        ready: !!(await models.checkAuth(p.id)),
-        oauth: !!p.auth.oauth,
-        apiKey: !!p.auth.apiKey,
-        models: p
-          .getModels()
-          .map((m) => ({
-            ref: ref(m),
-            name: m.name,
-            window: m.contextWindow,
-            vision: m.input.includes("image"),
-            reasoning: m.reasoning,
-          })),
-      })),
-  );
+export function catalog() {
   const c = config();
-  const available = providers.filter((p) => p.ready).flatMap((p) => p.models);
-  const selected =
-    c.model ||
-    available.find((m) =>
-      /^(openai\/gpt-5-mini|anthropic\/claude-sonnet-4-6|google\/gemini-2.5-flash)$/.test(
-        m.ref,
-      ),
-    )?.ref ||
-    available[0]?.ref;
-  return { providers, selected, reasoning: c.reasoning || "off" };
+  const providers = [...registry(c).values()].map(
+    ({ id, name, models, ready, api, env }) => ({
+      id,
+      name,
+      models,
+      ready,
+      api,
+      env,
+      stored: !!c.keys[id],
+    }),
+  );
+  const first = providers.find((p) => p.ready);
+  return {
+    providers,
+    selected: c.model || (first && first.id + "/" + first.models[0]),
+    reasoning: c.reasoning || "off",
+    protocols,
+  };
 }
-export function lookup(models, id) {
+export function lookup(id) {
   if (!id)
     throw Error(
-      "Connect a provider first with atlas login or Settings → Models.",
+      "Connect a provider with atlas login or choose a model in Settings.",
     );
-  const [provider, ...name] = id.split("/");
-  const m = models.getModel(provider, name.join("/"));
-  if (!m)
-    throw Error("Unknown model " + id + ". Run atlas models to see model IDs.");
-  return m;
+  const [provider, ...parts] = id.split("/"),
+    model = parts.join("/");
+  const p = registry().get(provider);
+  if (!p || !model.trim())
+    throw Error("Use provider/model. Run atlas models for options.");
+  if (!p.ready && !["ollama", "lmstudio", "bedrock"].includes(provider))
+    throw Error("Set " + p.env + " or connect " + p.name + " in Settings.");
+  return { ...p, model };
 }
-export function connect({ id, model, key, baseUrl, api }) {
-  if (!id || id in Object.prototype) throw Error("Invalid provider name");
-  const builtin = builtinModels().getProvider(id);
-  let spec;
+export function connect({ id, model, key, baseUrl, api = "chat" }) {
+  if (
+    !/^[a-z][a-z0-9_-]*$/.test(id) ||
+    id in Object.prototype ||
+    !model?.trim()
+  )
+    throw Error("Enter a provider name and model ID.");
+  const p = registry().get(id);
   if (baseUrl) {
-    if (builtin) throw Error("Choose a unique name for your endpoint.");
-    spec = { baseUrl, api, models: [{ id: model }] };
-    custom(id, spec);
-  } else {
-    if (!registry().getProvider(id)) throw Error("Unknown provider");
-    if (model) lookup(registry(), id + "/" + model);
-  }
+    if (p) throw Error("Choose a new provider name.");
+    const url = new URL(baseUrl);
+    if (
+      !protocols.includes(api) ||
+      !["http:", "https:"].includes(url.protocol) ||
+      url.username ||
+      url.password ||
+      url.search ||
+      url.hash
+    )
+      throw Error("Invalid endpoint or protocol");
+  } else if (!p) throw Error("Unknown provider");
   configure((c) => {
-    if (spec) c.providers[id] = spec;
-    if (key?.trim()) c.keys[id] = { type: "api_key", key: key.trim() };
-    else if (spec) delete c.keys[id];
-    if (model) c.model = id + "/" + model;
+    if (baseUrl)
+      c.providers[id] = {
+        api,
+        models: [model],
+        baseUrl: baseUrl.replace(/\/+$/, ""),
+        env: id.toUpperCase() + "_API_KEY",
+        keyless: !key?.trim(),
+      };
+    if (key?.trim()) c.keys[id] = key.trim();
+    c.model = id + "/" + model.trim();
   });
+}
+export function disconnect(id) {
+  configure((c) => {
+    delete c.keys[id];
+    delete c.providers[id];
+    if (c.model?.startsWith(id + "/")) delete c.model;
+    if (c.discovered) delete c.discovered[id];
+  });
+}
+export function headers(p) {
+  let auth = {};
+  if (p.api === "anthropic")
+    auth = { "anthropic-version": "2023-06-01", "x-api-key": p.key };
+  else if (p.api === "gemini") auth = { "x-goog-api-key": p.key };
+  else if (p.api === "azure") auth = { "api-key": p.key };
+  else if (p.key) auth = { Authorization: "Bearer " + p.key };
+  return { "Content-Type": "application/json", ...auth, ...p.headers };
+}
+export async function discover(id) {
+  const p = registry().get(id);
+  if (!p?.baseUrl) throw Error("Enter the model ID manually.");
+  const res = await fetch(p.baseUrl + "/models", {
+    headers: headers(p),
+    signal: AbortSignal.timeout(15000),
+    redirect: "error",
+  });
+  if (!res.ok)
+    throw Error(
+      "Model list unavailable (HTTP " +
+        res.status +
+        "). Enter a model ID manually.",
+    );
+  const body = await res.json();
+  const names = (body.data || body.models || [])
+    .map((m) => m.id || m.name?.replace(/^models\//, ""))
+    .filter(Boolean)
+    .sort();
+  if (!names.length) throw Error("No models found");
+  configure((c) => {
+    (c.discovered ??= {})[id] = names;
+  });
+  return names;
 }
