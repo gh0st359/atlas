@@ -1,1 +1,84 @@
-# atlas
+# Atlas
+
+A local-first coding agent for macOS, Windows and Linux. Start in a terminal, review an edit on desktop, then pick up the same conversation in either interface.
+
+![Atlas desktop with workspace picker, task composer and quick starts](docs/atlas.png)
+
+## Install
+
+For the CLI, use **Node.js 22.19+** (24 LTS recommended), npm and Git authenticated for this private repository. Run this in Terminal or PowerShell.
+
+```sh
+npm install --global git+https://github.com/gh0st359/atlas.git
+```
+
+Open a project folder and run **`atlas`**. If no model is selected, type `/login` or just enter your first task. Run the same install command again to update. Remove with `npm uninstall -g @gh0st359/atlas`. Your local sessions stay in your home folder.
+
+For desktop, download the appropriate package from the [private desktop builds](https://github.com/gh0st359/atlas/actions/workflows/desktop.yml). Open the folder you want Atlas to work in, click **Select model**, then try **Explore codebase**. The app includes its runtime. Development packages lack publisher signing and notarization. If your OS policy requires signed applications, use a trusted development checkout or your organization's signing process.
+
+## First task
+
+```sh
+atlas --mode plan "Trace the path from CLI input to the model. Include file references."
+atlas -c "Add coverage for the edge cases you found. Run the relevant tests."
+```
+
+| Mode | Local reads | File edits | Commands, URL fetches, memory updates and MCP calls |
+| --- | --- | --- | --- |
+| Agent (default) | Allowed | Review a diff | Ask each time |
+| Plan | Allowed | Unavailable | Unavailable |
+| Edit | Allowed | Automatic | Ask each time |
+
+**Use a trusted folder.** Atlas sends prompts, project instructions, selected files, tool results and relevant session history to your selected model. A local provider can keep inference on your computer. Review the endpoint before you switch models in an existing session.
+
+## Controls
+
+| Task | CLI | Desktop |
+| --- | --- | --- |
+| Find an action | `/help`, Tab to complete | Ctrl/⌘ K or type / |
+| Start over | `/new` | Ctrl/⌘ N |
+| Pick a model | `/model` or `/login` | Model picker |
+| Change permissions | `/mode plan` | Agent menu |
+| Include a file | `/attach src/agent.js` | + in the composer |
+| Resume a session | `/resume` or `atlas -c` | Sidebar or Search |
+| Branch a conversation | `/fork` | Session menu → Fork |
+| Review or undo | `/changes`, `/undo` | Activity |
+| Keep a project convention | `/memory Use npm test` | Settings → Workspace memory |
+| Stop a run | Ctrl C | Esc or Stop |
+| Multiline input | End a line with a backslash | Shift Enter |
+
+A fork keeps the conversation and starts a new undo history. Undo checks the file hash before reverting an Atlas file edit. Edits from shell commands or external tools are outside that history. Keep project backups or use version control.
+
+## Automation
+
+```sh
+atlas --help
+atlas models
+atlas models ollama --refresh
+atlas -m ollama/qwen3-coder:latest --mode plan -f README.md "Explain this project"
+atlas --json --mode plan --steps 8 "Identify missing tests" > events.jsonl
+atlas sessions
+atlas --resume 1234abcd "Continue"
+```
+
+Atlas accepts stdin, repeated `--file` flags and `-C path`. Without a terminal, or with `--json`, approvals are denied automatically. Use `--mode edit` only for trusted automated file changes. JSON lines include status, deltas, tool activity, completed messages and a final session ID with token usage. Errors go to stderr and return a nonzero status. Use the completed messages or the deltas to reconstruct a response without double counting. Providers may omit usage.
+
+## Configure and extend
+
+See [Models, tools and storage](docs/configuration.md) for private endpoints, model extensions, MCP, skills, data handling and limits. Atlas owns its agent loop, protocol adapters, permission handling and interfaces. It uses third-party infrastructure including Electron, React, the MCP SDK and AWS SDK.
+
+## Development
+
+```sh
+npm ci
+npm test
+npm run desktop
+npm run test:desktop
+npm run package
+```
+
+The CLI entry point is `bin/atlas.js`. The shared engine is in `src/`. The Electron main process owns tool execution and secrets, with an isolated renderer and a narrow IPC bridge. The integration tests use a loopback HTTP fixture, a stdio MCP server and temporary workspaces. No paid API account is required. The desktop test needs a display and uses a test-only Chromium sandbox flag. On headless Linux with Xvfb, run `xvfb-run -a npm run test:desktop`.
+
+Packaging builds for the host in `release/`. The manual [desktop workflow](.github/workflows/desktop.yml) builds on native runners, including both Intel and Apple Silicon Mac targets. It uploads private artifacts without publishing to npm or creating a public release.
+
+**Proprietary and confidential.** See [LICENSE](LICENSE). Third-party components retain their own licenses. Desktop builds include third-party notices.
