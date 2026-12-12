@@ -95,3 +95,5 @@ Messages use `role` and `text`. Assistant calls contain `id`, `name` and `args`.
 The default parent loop has 30 model requests per task. Use CLI `--steps` for 1–200. The parent can fan out up to three read-only workers at once, with six workers per task and up to six model requests each. Workers use the same provider and consume additional tokens. Tool output is bounded. The history window normally targets 90,000 characters, keeps complete tool groups and abridges earlier activity. It is an estimate and can exceed a small model’s context.
 
 Shell timeout is 120 seconds. Model request deadline is five minutes. Atlas retries certain transient HTTP failures twice. Text file tools support UTF-8 up to 1 MiB. Attach up to 60,000 text characters in total or up to four PNG, JPEG or WebP images of 4 MiB each. Use version control before large automated changes.
+
+See [Verifying Atlas](verification.md) to repeat the native smoke checks or exercise the CLI-to-desktop handoff with a local model.
