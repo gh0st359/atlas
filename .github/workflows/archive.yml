@@ -1,0 +1,47 @@
+name: Collect private desktop packages
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful Atlas desktop builds run on main
+        type: string
+        required: true
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  archive:
+    if: github.ref == 'refs/heads/main' && github.event.repository.private
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BUILD: ${{ inputs.run_id }}
+    steps:
+      - name: Verify the source workflow, branch and revision
+        run: |
+          [[ "$BUILD" =~ ^[0-9]+$ ]]
+          run=$(gh api "repos/$GH_REPO/actions/runs/$BUILD")
+          jq -e '.path == ".github/workflows/desktop.yml" and .head_branch == "main" and .event == "workflow_dispatch" and .conclusion == "success"' <<<"$run"
+          sha=$(jq -r .head_sha <<<"$run")
+          echo "REVISION=$sha" >> "$GITHUB_ENV"
+          version=$(gh api "repos/$GH_REPO/contents/package.json?ref=$sha" --jq .content | base64 --decode | jq -r .version)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+          pattern: Atlas-*
+          merge-multiple: true
+          path: packages
+      - name: Save installers and integrity hashes in an unpublished draft
+        working-directory: packages
+        run: |
+          sha256sum Atlas-* > SHA256SUMS
+          gh release create "v$VERSION" --draft --target "$REVISION" --title "Atlas $VERSION" \
+            --notes "Private development build from $GH_REPO@$REVISION. Open a workspace, then choose a model. These packages lack publisher signing and notarization. See the repository README for CLI installation. Native test and build run https://github.com/$GH_REPO/actions/runs/$BUILD" \
+            Atlas-* SHA256SUMS
