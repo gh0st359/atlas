@@ -1,0 +1,219 @@
+import { app, BrowserWindow, ipcMain, dialog, Menu } from "electron";
+import path from "node:path";
+import fs from "node:fs";
+import { randomUUID } from "node:crypto";
+import {
+  workspace,
+  remember,
+  config,
+  configure,
+  fresh,
+  open,
+  sessions,
+  remove,
+  fork,
+  persist,
+  exclusive,
+  configPath,
+} from "../src/store.js";
+import { catalog, connect, disconnect, discover } from "../src/models.js";
+import { visible, run, totals, transcript } from "../src/agent.js";
+import { undo, walk } from "../src/files.js";
+import { skills } from "../src/tools.js";
+
+app.setName("Atlas");
+let win, root, session, active, pending;
+function switchTo(dir) {
+  root = dir && workspace(dir);
+  if (root) remember(root);
+  session = root ? fresh(root) : null;
+}
+function snapshot() {
+  const c = config();
+  return {
+    root,
+    session: session && visible(session),
+    tokens: session ? totals(session) : 0,
+    sessions: root ? sessions(root) : [],
+    recent: c.recent,
+    ...catalog(),
+    theme: c.theme || "light",
+    servers: Object.keys(c.servers),
+    skills: root ? [...skills(root).keys()] : [],
+    configPath,
+  };
+}
+function reply(value) {
+  if (pending) {
+    pending.resolve(value);
+    pending = null;
+  }
+}
+function cancel() {
+  active?.abort();
+  reply(false);
+}
+function emit(e) {
+  if (!win || win.isDestroyed()) return;
+  if (e.type === "message") {
+    const { role, text, name, error, id, calls, model, usage } = e.message;
+    e = {
+      type: "message",
+      message: { role, text, name, error, id, calls, model, usage },
+    };
+  }
+  win.webContents.send("atlas:event", e);
+}
+async function action(_, op, data) {
+  if (!win || _.senderFrame !== win.webContents.mainFrame)
+    throw Error("Invalid frame");
+  if (op === "stop") return cancel();
+  if (op === "answer") {
+    if (pending?.id === data.id) reply(data.allow === true);
+    return;
+  }
+  if (active) throw Error("Stop the active task first.");
+  switch (op) {
+    case "state":
+      break;
+    case "workspace": {
+      if (data && config().recent.includes(data)) switchTo(data);
+      else {
+        const choice = await dialog.showOpenDialog(win, {
+          properties: ["openDirectory", "createDirectory"],
+        });
+        if (!choice.canceled) switchTo(choice.filePaths[0]);
+      }
+      break;
+    }
+    case "new":
+      session = root ? fresh(root) : null;
+      break;
+    case "open":
+      session = open(root, data);
+      break;
+    case "fork":
+      session = fork(session);
+      break;
+    case "rename":
+      await exclusive(session, () => {
+        session.title = data.slice(0, 100);
+        persist(session);
+      });
+      break;
+    case "remove":
+      await remove(session);
+      session = fresh(root);
+      break;
+    case "files":
+      return [...walk(root)];
+    case "undo":
+      await undo(session);
+      break;
+    case "export": {
+      const choice = await dialog.showSaveDialog(win, {
+        defaultPath: "atlas-session.md",
+        filters: [{ name: "Markdown", extensions: ["md"] }],
+      });
+      if (!choice.canceled)
+        fs.writeFileSync(choice.filePath, transcript(session));
+      break;
+    }
+    case "connect":
+      connect(data);
+      break;
+    case "disconnect":
+      disconnect(data);
+      break;
+    case "discover":
+      await discover(data);
+      break;
+    case "theme":
+      configure((c) => (c.theme = data));
+      break;
+    case "reasoning":
+      configure((c) => (c.reasoning = data));
+      break;
+    case "send": {
+      if (!session) throw Error("Choose a workspace first.");
+      active = new AbortController();
+      try {
+        await run(session, {
+          prompt: data.prompt,
+          mode: data.mode,
+          model: data.model,
+          files: data.files,
+          reasoning: config().reasoning,
+          signal: active.signal,
+          emit,
+          approve: (detail) =>
+            new Promise((resolve) => {
+              const id = randomUUID();
+              pending = { id, resolve };
+              emit({ type: "approval", id, ...detail });
+            }),
+        });
+      } catch (e) {
+        if (!active.signal.aborted) emit({ type: "failure", text: e.message });
+      } finally {
+        active = null;
+        reply(false);
+      }
+      break;
+    }
+    default:
+      throw Error("Unknown action");
+  }
+  return snapshot();
+}
+async function launch() {
+  win = new BrowserWindow({
+    width: 1290,
+    height: 850,
+    minWidth: 800,
+    minHeight: 580,
+    show: false,
+    title: "Atlas",
+    backgroundColor: "#fafbfc",
+    icon: path.join(import.meta.dirname, "icon.png"),
+    ...(process.platform === "darwin"
+      ? { titleBarStyle: "hiddenInset", trafficLightPosition: { x: 18, y: 20 } }
+      : {}),
+    webPreferences: {
+      preload: path.join(import.meta.dirname, "preload.cjs"),
+      nodeIntegration: false,
+      contextIsolation: true,
+      sandbox: true,
+    },
+  });
+  win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  win.webContents.on("will-navigate", (e) => e.preventDefault());
+  win.webContents.session.setPermissionRequestHandler((_w, _p, cb) =>
+    cb(false),
+  );
+  win.once("ready-to-show", () => win.show());
+  win.on("closed", () => {
+    cancel();
+    win = null;
+  });
+  await win.loadFile(path.join(import.meta.dirname, "dist", "index.html"));
+}
+app
+  .whenReady()
+  .then(async () => {
+    if (process.platform !== "darwin") Menu.setApplicationMenu(null);
+    const recent = config().recent.find((p) => fs.existsSync(p));
+    switchTo(recent || (!app.isPackaged ? process.cwd() : null));
+    ipcMain.handle("atlas", action);
+    app.on("window-all-closed", () => {
+      if (process.platform !== "darwin") app.quit();
+    });
+    app.on("activate", () => {
+      if (!win) launch();
+    });
+    await launch();
+  })
+  .catch((e) => {
+    console.error(e);
+    app.quit();
+  });

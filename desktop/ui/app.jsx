@@ -1,0 +1,697 @@
+import React, { useEffect, useState, useRef } from "react";
+import { createRoot } from "react-dom/client";
+import Markdown from "react-markdown";
+import gfm from "remark-gfm";
+import {
+  ArrowUp,
+  Square,
+  SquarePen,
+  Folder,
+  FolderOpen,
+  Plus,
+  Search,
+  Settings,
+  PanelLeft,
+  PanelRight,
+  MessageSquare,
+  ChevronDown,
+  ChevronRight,
+  Compass,
+  GitFork,
+  MoreHorizontal,
+  FileDiff,
+  File,
+  Copy,
+  Check,
+  Box,
+  X,
+  Trash2,
+  Download,
+  TextCursorInput,
+  LoaderCircle,
+  Cpu,
+  Activity,
+  Paperclip,
+  ScanLine,
+  Route,
+  ShieldCheck,
+  ClipboardList,
+  Zap,
+} from "lucide-react";
+import { Logo, Terrain } from "./art";
+import { Btn, Modal, Review, Patch, base, key } from "./panels";
+import "./style.css";
+
+const modes = {
+  agent: ["Agent", Box, "Ask before changes and commands"],
+  plan: ["Plan", ClipboardList, "Read files and propose a plan"],
+  edit: ["Edit", Zap, "Apply file edits automatically"],
+};
+const starters = [
+  [
+    Compass,
+    "Explore codebase",
+    "Map this codebase. Explain the architecture, key entry points and how to run it.",
+  ],
+  [
+    ScanLine,
+    "Review code",
+    "Review this project for correctness and reliability. Report the most important issues with file references.",
+  ],
+  [
+    Route,
+    "Plan a feature",
+    "Help me plan a feature. Ask clarifying questions before making changes.\n\nFeature: ",
+  ],
+];
+const api = window.atlas;
+function CopyText({ text }) {
+  const [copied, set] = useState(false);
+  return (
+    <Btn
+      title="Copy"
+      onClick={() => {
+        navigator.clipboard.writeText(text);
+        set(true);
+        setTimeout(() => set(false), 1500);
+      }}
+    >
+      {copied ? <Check /> : <Copy />}
+    </Btn>
+  );
+}
+function Thread({ messages, draft, status, output, tool, busy }) {
+  const ref = useRef(),
+    pin = useRef(true);
+  useEffect(() => {
+    if (pin.current) ref.current.scrollTop = ref.current.scrollHeight;
+  }, [messages, draft, output, status]);
+  return (
+    <div
+      className="scroll"
+      ref={ref}
+      onScroll={(e) => {
+        const t = e.target;
+        pin.current = t.scrollHeight - t.scrollTop - t.clientHeight < 90;
+      }}
+    >
+      <div className="conversation">
+        {messages.map((m, i) => {
+          if (m.role === "user")
+            return (
+              <div key={i} className="question">
+                {m.text}
+                {m.files?.map((f) => (
+                  <small key={f}>
+                    <Paperclip size={13} /> {f}
+                  </small>
+                ))}
+              </div>
+            );
+          if (m.role === "notice") return <small key={i}>{m.text}</small>;
+          if (m.role === "tool") {
+            const call = messages
+              .slice(0, i)
+              .reverse()
+              .find((x) => x.calls?.some((c) => c.id === m.id))
+              ?.calls.find((c) => c.id === m.id);
+            return (
+              <details className={"tool " + (m.error ? "failed" : "")} key={i}>
+                <summary>
+                  {m.error ? <X /> : <Check />}
+                  {m.name}
+                  <span>
+                    {call?.args?.path ||
+                      call?.args?.command ||
+                      call?.args?.query}
+                  </span>
+                  <ChevronRight />
+                </summary>
+                <pre>
+                  {JSON.stringify(call?.args, null, 2)}
+                  {"\n\n" + m.text}
+                </pre>
+              </details>
+            );
+          }
+          if (!m.text) return null;
+          return (
+            <article key={i}>
+              <div className="by">
+                <Logo size={19} />
+                Atlas <small>{m.model}</small>
+                <CopyText text={m.text} />
+              </div>
+              <Markdown
+                remarkPlugins={[gfm]}
+                components={{
+                  a: ({ children, href }) => (
+                    <span title={href} className="link">
+                      {children} ({href})
+                    </span>
+                  ),
+                  img: ({ alt }) => <span>{alt}</span>,
+                }}
+              >
+                {m.text}
+              </Markdown>
+            </article>
+          );
+        })}
+        {draft && <article className="partial">{draft}</article>}
+        {busy && (
+          <div className="live">
+            <LoaderCircle className="spin" />
+            {tool || status || "Starting"}
+          </div>
+        )}
+        {output && <pre>{output}</pre>}
+      </div>
+    </div>
+  );
+}
+
+function App() {
+  const [d, set] = useState(),
+    [prompt, type] = useState(""),
+    [files, attach] = useState([]),
+    [mode, change] = useState("agent");
+  const [panel, show] = useState(""),
+    [menu, pop] = useState(""),
+    [side, toggle] = useState(true),
+    [review, inspect] = useState(false);
+  const [error, warn] = useState(""),
+    [busy, wait] = useState(false),
+    [ask, confirm] = useState(),
+    [stream, push] = useState([]);
+  const [draft, write] = useState(""),
+    [status, update] = useState(""),
+    [tool, log] = useState(""),
+    [output, print] = useState("");
+  const input = useRef();
+  const [dark, isDark] = useState(
+    () => matchMedia("(prefers-color-scheme: dark)").matches,
+  );
+  useEffect(() => {
+    const media = matchMedia("(prefers-color-scheme: dark)");
+    const change = (e) => isDark(e.matches);
+    media.addEventListener("change", change);
+    return () => media.removeEventListener("change", change);
+  }, []);
+  async function act(op, data) {
+    pop("");
+    warn("");
+    try {
+      const result = await api.call(op, data);
+      if (result) {
+        set(result);
+        if (["workspace", "new", "open", "remove", "fork"].includes(op)) {
+          attach([]);
+          if (op !== "workspace") type("");
+          push([]);
+          inspect(false);
+        }
+      }
+      return result;
+    } catch (e) {
+      warn(e.message.replace(/^.*?Error: /, ""));
+    }
+  }
+  function focus() {
+    setTimeout(() => input.current?.focus(), 20);
+  }
+  function fresh() {
+    show("");
+    act("new");
+    focus();
+  }
+  useEffect(() => {
+    act("state");
+    return api.subscribe((e) => {
+      if (e.type === "status") {
+        update(e.text);
+        log("");
+        print("");
+      }
+      if (e.type === "delta") write((s) => s + e.text);
+      if (e.type === "message") {
+        push((a) => [...a, e.message]);
+        write("");
+        log("");
+        print("");
+      }
+      if (e.type === "tool")
+        log(e.call.name + "  " + (e.call.args?.path || ""));
+      if (e.type === "output") print((s) => (s + e.text).slice(-3000));
+      if (e.type === "worker") log("Researching · " + e.text);
+      if (e.type === "plan")
+        set((s) => ({ ...s, session: { ...s.session, plan: e.steps } }));
+      if (e.type === "approval") confirm(e);
+      if (["failure", "warning"].includes(e.type)) warn(e.text);
+    });
+  }, []);
+  useEffect(() => {
+    function keys(e) {
+      if (e.key === "Escape") {
+        if (panel) show("");
+        else if (menu) pop("");
+        else if (busy) act("stop");
+        else inspect(false);
+      }
+      if ((e.metaKey || e.ctrlKey) && !busy && !panel) {
+        const action = {
+          k: () => show("Search"),
+          n: fresh,
+          b: () => toggle((x) => !x),
+          ",": () => show("Settings"),
+          o: () => act("workspace"),
+        }[e.key.toLowerCase()];
+        if (action) {
+          e.preventDefault();
+          action();
+        }
+      }
+    }
+    window.addEventListener("keydown", keys);
+    return () => window.removeEventListener("keydown", keys);
+  });
+  useEffect(() => {
+    if (input.current) {
+      input.current.style.height = "auto";
+      input.current.style.height = input.current.scrollHeight + "px";
+    }
+  }, [prompt, d?.session?.id]);
+  if (!d)
+    return (
+      <div className="splash">
+        <Logo />
+      </div>
+    );
+  const s = d.session;
+  const messages = [...(s?.messages || []), ...stream];
+  const empty = !messages.length;
+  const [label, Mode] = modes[mode];
+  async function submit() {
+    if (busy) return;
+    if (!d.root) return show("Workspace");
+    if (!d.selected) return show("Models");
+    if (!prompt.trim()) return focus();
+    const task = prompt.trim();
+    push([{ role: "user", text: task, files }]);
+    type("");
+    wait(true);
+    pop("");
+    const result = await act("send", {
+      prompt: task,
+      files,
+      mode,
+      model: d.selected,
+    });
+    if (!result || result.session.messages.length === s.messages.length)
+      type(task);
+    else attach([]);
+    push([]);
+    write("");
+    log("");
+    print("");
+    update("");
+    confirm(null);
+    wait(false);
+    focus();
+  }
+  const commands = [
+    { icon: SquarePen, name: "New session", detail: key + " N", action: fresh },
+    {
+      icon: FolderOpen,
+      name: "Open workspace",
+      detail: key + " O",
+      action: () => act("workspace"),
+    },
+    { icon: Cpu, name: "Switch model", action: () => show("Models") },
+    {
+      icon: Settings,
+      name: "Settings",
+      detail: key + " ,",
+      action: () => show("Settings"),
+    },
+    ...(d.root
+      ? [
+          {
+            icon: Paperclip,
+            name: "Attach file",
+            action: () => show("Attach files"),
+          },
+          {
+            icon: FileDiff,
+            name: "Review changes",
+            action: () => inspect(true),
+          },
+        ]
+      : []),
+    ...Object.entries(modes).map(([k, [name, icon, detail]]) => ({
+      name: name + " mode",
+      icon,
+      detail,
+      action: () => change(k),
+    })),
+  ];
+  function menuToggle(name) {
+    pop(menu === name ? "" : name);
+  }
+  function answer(allow) {
+    act("answer", { id: ask.id, allow });
+    confirm(null);
+  }
+  return (
+    <div
+      className={
+        "app " +
+        (d.theme === "system" ? (dark ? "dark" : "light") : d.theme) +
+        " " +
+        api.platform
+      }
+      onMouseDown={(e) => {
+        if (!e.target.closest(".popup,.trigger")) pop("");
+      }}
+    >
+      {side && (
+        <aside className="sidebar">
+          <header>
+            <div className="brand">
+              <Logo size={27} />
+              Atlas
+            </div>
+            <Btn title="Collapse sidebar" onClick={() => toggle(false)}>
+              <PanelLeft />
+            </Btn>
+          </header>
+          <nav>
+            <button className="new" disabled={busy} onClick={fresh}>
+              <SquarePen />
+              New session<kbd>{key} N</kbd>
+            </button>
+            <button disabled={busy} onClick={() => show("Search")}>
+              <Search />
+              Search<kbd>{key} K</kbd>
+            </button>
+          </nav>
+          <div className="recent">
+            <h4>Sessions</h4>
+            {d.sessions.length ? (
+              d.sessions.map((t) => (
+                <button
+                  key={t.id}
+                  disabled={busy}
+                  className={t.id === s?.id ? "current" : ""}
+                  onClick={() => act("open", t.id)}
+                >
+                  <MessageSquare />
+                  <span>{t.title}</span>
+                </button>
+              ))
+            ) : (
+              <div className="muted">Your sessions will appear here.</div>
+            )}
+          </div>
+          <footer>
+            <button disabled={busy} onClick={() => show("Workspace")}>
+              <FolderOpen />
+              Open workspace
+            </button>
+            <button disabled={busy} onClick={() => show("Settings")}>
+              <Settings />
+              Settings<kbd>{key} ,</kbd>
+            </button>
+          </footer>
+        </aside>
+      )}
+      <main>
+        <header>
+          {!side && (
+            <Btn title="Expand sidebar" onClick={() => toggle(true)}>
+              <PanelLeft />
+            </Btn>
+          )}
+          <button
+            className="folder"
+            title={d.root || "Select workspace"}
+            disabled={busy}
+            onClick={() => show("Workspace")}
+          >
+            <Folder />
+            <span>{base(d.root) || "Select workspace"}</span>
+            <ChevronDown size={14} />
+          </button>
+          <span className="slash">/</span>
+          <span className="title">{s?.title || "New session"}</span>
+          <div className="spacer" />
+          {!empty && (
+            <div className="anchor">
+              <button
+                className="trigger icon"
+                title="Session options"
+                disabled={busy}
+                onClick={() => menuToggle("session")}
+              >
+                <MoreHorizontal />
+              </button>
+              {menu === "session" && (
+                <div className="popup session">
+                  <button onClick={() => (pop(""), show("Rename session"))}>
+                    <TextCursorInput />
+                    Rename
+                  </button>
+                  <button onClick={() => act("fork")}>
+                    <GitFork />
+                    Fork session
+                  </button>
+                  <button onClick={() => act("export")}>
+                    <Download />
+                    Export Markdown
+                  </button>
+                  <button
+                    className="danger"
+                    onClick={() => (pop(""), show("Delete session"))}
+                  >
+                    <Trash2 />
+                    Delete
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+          <button
+            aria-label="Toggle activity"
+            title="Toggle activity"
+            className={"activity " + (review ? "on" : "")}
+            onClick={() => inspect(!review)}
+          >
+            <PanelRight />
+            Activity{!!s?.changes.length && <em>{s.changes.length}</em>}
+          </button>
+        </header>
+        <div className="stage">
+          {empty ? (
+            <div className="intro">
+              <Terrain />
+              <h1>What are we building?</h1>
+            </div>
+          ) : (
+            <Thread {...{ messages, draft, status, tool, busy, output }} />
+          )}
+          <div className={"compose " + (empty ? "home" : "")}>
+            {error && !panel && (
+              <button className="error" onClick={() => warn("")}>
+                {error}
+                <X />
+              </button>
+            )}
+            {ask ? (
+              <div className="approval">
+                <b>
+                  <ShieldCheck />
+                  {ask.title}
+                </b>
+                {ask.kind === "edit" ? (
+                  <Patch text={ask.detail} />
+                ) : (
+                  <pre>{ask.detail}</pre>
+                )}
+                <div className="actions">
+                  <button onClick={() => act("stop")}>Stop</button>
+                  <span />
+                  <button className="outline" onClick={() => answer(false)}>
+                    Deny
+                  </button>
+                  <button className="primary" onClick={() => answer(true)}>
+                    Allow once
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="composer">
+                {files.length > 0 && (
+                  <div className="chips">
+                    {files.map((f) => (
+                      <button
+                        key={f}
+                        onClick={() => attach(files.filter((x) => x !== f))}
+                      >
+                        <File />
+                        {base(f)}
+                        <X />
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <textarea
+                  ref={input}
+                  rows="1"
+                  autoFocus
+                  value={prompt}
+                  disabled={busy}
+                  aria-label="Task"
+                  placeholder={
+                    busy
+                      ? "Atlas is working…"
+                      : empty
+                        ? "Describe a task, ask a question, or type / for commands"
+                        : "Send a follow-up…"
+                  }
+                  onChange={(e) => {
+                    if (e.target.value === "/") show("Search");
+                    else type(e.target.value);
+                  }}
+                  onKeyDown={(e) => {
+                    if (
+                      e.key === "Enter" &&
+                      !e.shiftKey &&
+                      !e.nativeEvent.isComposing
+                    ) {
+                      e.preventDefault();
+                      submit();
+                    }
+                  }}
+                />
+                <div className="controls">
+                  <Btn
+                    title="Attach file"
+                    disabled={busy}
+                    onClick={() => show(d.root ? "Attach files" : "Workspace")}
+                  >
+                    <Plus size={19} />
+                  </Btn>
+                  <i />
+                  <div className="anchor">
+                    <button
+                      className="trigger"
+                      disabled={busy}
+                      onClick={() => menuToggle("mode")}
+                    >
+                      <Mode />
+                      {label}
+                      <ChevronDown size={13} />
+                    </button>
+                    {menu === "mode" && (
+                      <div className="popup modes">
+                        {Object.entries(modes).map(
+                          ([k, [name, Icon, desc]]) => (
+                            <button
+                              key={k}
+                              onClick={() => {
+                                change(k);
+                                pop("");
+                              }}
+                            >
+                              <Icon />
+                              <div>
+                                {name}
+                                <small>{desc}</small>
+                              </div>
+                              {mode === k && <Check />}
+                            </button>
+                          ),
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  <div className="spacer" />
+                  <button
+                    className="model"
+                    title={d.selected || "Choose a model"}
+                    disabled={busy}
+                    onClick={() => show("Models")}
+                  >
+                    <Cpu />
+                    <span>
+                      {d.selected?.split("/").slice(1).join("/") ||
+                        "Select model"}
+                    </span>
+                    <ChevronDown size={13} />
+                  </button>
+                  <button
+                    className="send"
+                    title={busy ? "Stop" : "Send"}
+                    onClick={busy ? () => act("stop") : submit}
+                  >
+                    {busy ? (
+                      <Square fill="currentColor" size={14} />
+                    ) : (
+                      <ArrowUp size={20} strokeWidth={2.2} />
+                    )}
+                  </button>
+                </div>
+              </div>
+            )}
+            {empty ? (
+              <div className="starters">
+                {starters.map(([Icon, name, text]) => (
+                  <button
+                    key={name}
+                    className="outline"
+                    onClick={() => {
+                      type(text);
+                      focus();
+                    }}
+                  >
+                    <Icon />
+                    {name}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="meta">
+                <span>{d.tokens.toLocaleString()} tokens</span>
+                <span>
+                  {busy ? "Esc to stop" : "Shift + Enter for a new line"}
+                </span>
+              </div>
+            )}
+          </div>
+        </div>
+      </main>
+      {review && (
+        <Review s={s} act={act} busy={busy} close={() => inspect(false)} />
+      )}
+      {panel && (
+        <Modal
+          key={panel}
+          {...{
+            panel,
+            show,
+            data: d,
+            act,
+            commands,
+            error,
+            clear: () => warn(""),
+            attach: (f) => {
+              attach([...new Set([...files, f])]);
+              focus();
+            },
+          }}
+        />
+      )}
+    </div>
+  );
+}
+createRoot(document.getElementById("root")).render(<App />);

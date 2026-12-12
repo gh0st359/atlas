@@ -1,0 +1,489 @@
+import React, { useState, useEffect } from "react";
+import {
+  X,
+  Check,
+  FolderOpen,
+  Search,
+  MessageSquare,
+  RefreshCw,
+  File,
+  Sun,
+  Moon,
+  Monitor,
+  Box,
+  Undo2,
+  Cpu,
+  ChevronRight,
+} from "lucide-react";
+export const base = (p) => p?.split(/[/\\]/).pop() || p;
+export const key = window.atlas.platform === "darwin" ? "⌘" : "Ctrl";
+export function Btn({ title, children, ...props }) {
+  return (
+    <button title={title} aria-label={title} className="icon" {...props}>
+      {children}
+    </button>
+  );
+}
+export function Patch({ text }) {
+  return (
+    <pre className="patch">
+      {text.split("\n").map((line, i) => (
+        <div
+          key={i}
+          className={
+            line.startsWith("+") ? "add" : line.startsWith("-") ? "sub" : ""
+          }
+        >
+          {line || " "}
+        </div>
+      ))}
+    </pre>
+  );
+}
+export function Review({ s, act, busy, close }) {
+  return (
+    <aside className="review">
+      <div className="heading">
+        <b>Activity</b>
+        <Btn title="Close activity" onClick={close}>
+          <X />
+        </Btn>
+      </div>
+      {s?.plan?.length > 0 && (
+        <>
+          <h4>Plan</h4>
+          {s.plan.map((step, i) => (
+            <div key={i} className={"step " + step.status}>
+              <span>
+                {step.status === "done" ? <Check size={13} /> : i + 1}
+              </span>
+              {step.text}
+            </div>
+          ))}
+        </>
+      )}
+      <h4>File edits · {s?.changes.length || 0}</h4>
+      {s?.changes.length ? (
+        <>
+          {[...s.changes].reverse().map(({ name, patch }, i) => (
+            <details key={i} open={!i}>
+              <summary>{name}</summary>
+              <Patch text={patch} />
+            </details>
+          ))}
+          <button
+            className="outline"
+            disabled={busy}
+            onClick={() => act("undo")}
+          >
+            <Undo2 /> Undo last edit
+          </button>
+        </>
+      ) : (
+        <small>
+          Edits made with Atlas file tools will appear here. Command changes
+          aren’t tracked.
+        </small>
+      )}
+    </aside>
+  );
+}
+function Models({ data, act, close }) {
+  const initial = data.selected?.split("/")[0] || "openai";
+  const [id, pick] = useState(initial),
+    [model, set] = useState(
+      data.selected?.slice(initial.length + 1) || data.providers[0].models[0],
+    );
+  const [key, secret] = useState(""),
+    [name, label] = useState(""),
+    [url, endpoint] = useState(""),
+    [api, protocol] = useState("chat");
+  const p = data.providers.find((x) => x.id === id);
+  const [loading, wait] = useState(false);
+  function change(id) {
+    pick(id);
+    secret("");
+    set(data.providers.find((x) => x.id === id)?.models[0] || "");
+  }
+  return (
+    <form
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (
+          await act("connect", {
+            id: p ? id : name,
+            model,
+            key,
+            baseUrl: p ? undefined : url,
+            api,
+          })
+        )
+          close();
+      }}
+    >
+      <label>
+        Provider
+        <select value={id} onChange={(e) => change(e.target.value)}>
+          {data.providers.map((x) => (
+            <option value={x.id} key={x.id}>
+              {x.name}
+              {x.ready ? "  ·  connected" : ""}
+            </option>
+          ))}
+          <option value="custom">Custom endpoint…</option>
+        </select>
+      </label>
+      {!p && (
+        <>
+          <div className="pair">
+            <label>
+              Short name
+              <input
+                required
+                placeholder="my-server"
+                value={name}
+                onChange={(e) => label(e.target.value)}
+              />
+            </label>
+            <label>
+              Protocol
+              <select value={api} onChange={(e) => protocol(e.target.value)}>
+                {data.protocols.map((x) => (
+                  <option key={x}>{x}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <label>
+            Base URL
+            <input
+              required
+              type="url"
+              placeholder="http://localhost:8000/v1"
+              value={url}
+              onChange={(e) => endpoint(e.target.value)}
+            />
+          </label>
+        </>
+      )}
+      <label>
+        Model ID
+        <div className="row">
+          <input
+            list="models"
+            value={model}
+            onFocus={(e) => e.target.select()}
+            onChange={(e) => set(e.target.value)}
+            required
+            placeholder="Enter model name"
+          />
+          {!!p && id !== "bedrock" && (
+            <button
+              className="outline"
+              type="button"
+              title="Refresh model list with saved credentials"
+              disabled={loading}
+              onClick={async () => {
+                wait(true);
+                await act("discover", id);
+                wait(false);
+              }}
+            >
+              <RefreshCw className={loading ? "spin" : ""} />
+            </button>
+          )}
+        </div>
+        <datalist id="models">
+          {p?.models.map((m) => (
+            <option key={m} value={m} />
+          ))}
+        </datalist>
+      </label>
+      {!["ollama", "lmstudio", "bedrock"].includes(id) && (
+        <label>
+          API key
+          <input
+            type="password"
+            autoComplete="off"
+            required={!!p && !p.ready}
+            value={key}
+            placeholder={
+              p?.ready
+                ? "Configured · enter to replace"
+                : p?.env || "Optional for local endpoints"
+            }
+            onChange={(e) => secret(e.target.value)}
+          />
+        </label>
+      )}
+      <small>
+        {id === "bedrock"
+          ? "Uses your AWS credential chain and region."
+          : id === "lmstudio" || id === "ollama"
+            ? "Start your local server and use its installed model ID."
+            : "Keys are saved locally in plain text. Environment variables take precedence."}
+      </small>
+      <div className="actions">
+        {(p?.stored || p?.name === id) && (
+          <button
+            type="button"
+            className="danger"
+            onClick={async () => {
+              if (await act("disconnect", id)) close();
+            }}
+          >
+            Disconnect
+          </button>
+        )}
+        <span />
+        <button
+          className="outline"
+          type="button"
+          onClick={() => change("custom")}
+        >
+          Custom endpoint
+        </button>
+        <button type="submit" className="primary">
+          Use model
+        </button>
+      </div>
+    </form>
+  );
+}
+function Finder({ items, onPick }) {
+  const [q, set] = useState(""),
+    [index, focus] = useState(0);
+  const shown = items
+    .filter((t) =>
+      (t.name + " " + (t.detail || "")).toLowerCase().includes(q.toLowerCase()),
+    )
+    .slice(0, 100);
+  return (
+    <>
+      <div className="filter">
+        <Search />
+        <input
+          autoFocus
+          placeholder="Search…"
+          value={q}
+          onChange={(e) => {
+            set(e.target.value);
+            focus(0);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && shown[index]) onPick(shown[index]);
+            if (["ArrowDown", "ArrowUp"].includes(e.key)) {
+              e.preventDefault();
+              const n = Math.max(
+                0,
+                Math.min(
+                  shown.length - 1,
+                  index + (e.key === "ArrowDown" ? 1 : -1),
+                ),
+              );
+              focus(n);
+              document
+                .getElementById("option" + n)
+                ?.scrollIntoView({ block: "nearest" });
+            }
+          }}
+        />
+      </div>
+      <div className="results">
+        {shown.length ? (
+          shown.map(({ name, icon: Icon, detail }, i) => (
+            <button
+              id={"option" + i}
+              key={i}
+              className={i === index ? "selected" : ""}
+              onClick={() => onPick(shown[i])}
+            >
+              <Icon />
+              <span>{name}</span>
+              <small>{detail}</small>
+            </button>
+          ))
+        ) : (
+          <p>No matches</p>
+        )}
+      </div>
+    </>
+  );
+}
+export function Modal({
+  panel,
+  show,
+  data,
+  act,
+  commands,
+  attach,
+  error,
+  clear,
+}) {
+  const close = () => show("");
+  const [paths, update] = useState([]);
+  useEffect(() => {
+    if (panel === "Attach files") window.atlas.call("files").then(update);
+  }, [panel]);
+  const [name, set] = useState(data.session?.title || "");
+  let content;
+  if (panel === "Models") content = <Models {...{ data, act, close }} />;
+  if (panel === "Settings")
+    content = (
+      <>
+        <button className="setting" onClick={() => show("Models")}>
+          <Cpu /> Model <small>{data.selected || "Configure"}</small>
+          <ChevronRight />
+        </button>
+        <label>
+          Appearance
+          <div className="segments">
+            {[
+              ["light", Sun],
+              ["dark", Moon],
+              ["system", Monitor],
+            ].map(([value, Icon]) => (
+              <button
+                key={value}
+                className={data.theme === value ? "on" : ""}
+                onClick={() => act("theme", value)}
+              >
+                <Icon />
+                {value}
+              </button>
+            ))}
+          </div>
+        </label>
+        <label>
+          Reasoning effort
+          <select
+            value={data.reasoning}
+            onChange={(e) => act("reasoning", e.target.value)}
+          >
+            {["off", "low", "medium", "high"].map((x) => (
+              <option key={x}>{x}</option>
+            ))}
+          </select>
+        </label>
+        <small>
+          Optional for compatible models. Off uses the provider default.
+        </small>
+        <h4>Skills · {data.skills.length}</h4>
+        <small>
+          {data.skills.join(", ") ||
+            "Add SKILL.md files to .agents/skills/<name>/"}
+        </small>
+        <h4>MCP servers · {data.servers.length}</h4>
+        <small>
+          {data.servers.join(", ") ||
+            "Add trusted servers to your configuration."}
+        </small>
+        <div className="location">{data.configPath}</div>
+      </>
+    );
+  if (panel === "Workspace")
+    content = (
+      <Finder
+        items={[
+          { icon: FolderOpen, name: "Open folder…" },
+          ...data.recent.map((p) => ({ icon: Box, name: base(p), detail: p })),
+        ]}
+        onPick={async (t) => {
+          if (await act("workspace", t.detail)) close();
+        }}
+      />
+    );
+  if (panel === "Search")
+    content = (
+      <Finder
+        items={[
+          ...commands,
+          ...data.sessions.map((s) => ({
+            name: s.title,
+            icon: MessageSquare,
+            detail: "Session",
+            action: () => act("open", s.id),
+          })),
+        ]}
+        onPick={(t) => {
+          close();
+          t.action();
+        }}
+      />
+    );
+  if (panel === "Attach files")
+    content = (
+      <Finder
+        items={paths.map((name) => ({ name, icon: File }))}
+        onPick={(t) => {
+          attach(t.name);
+          close();
+        }}
+      />
+    );
+  if (panel === "Rename session")
+    content = (
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (await act("rename", name)) close();
+        }}
+      >
+        <input
+          autoFocus
+          required
+          value={name}
+          onChange={(e) => set(e.target.value)}
+        />
+        <div className="actions">
+          <span />
+          <button className="primary">Save</button>
+        </div>
+      </form>
+    );
+  if (panel === "Delete session")
+    content = (
+      <>
+        <p>
+          Delete “{data.session.title}” and its undo history? Your files will
+          stay unchanged.
+        </p>
+        <div className="actions">
+          <span />
+          <button onClick={close}>Cancel</button>
+          <button
+            className="danger outline"
+            onClick={async () => {
+              if (await act("remove")) close();
+            }}
+          >
+            Delete permanently
+          </button>
+        </div>
+      </>
+    );
+  return (
+    <div
+      className="overlay"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) close();
+      }}
+    >
+      <div className="modal" role="dialog" aria-label={panel}>
+        <div className="heading">
+          <strong>{panel}</strong>
+          <Btn title="Close" onClick={close}>
+            <X />
+          </Btn>
+        </div>
+        {content}
+        {error && (
+          <button className="error" onClick={clear}>
+            {error}
+            <X />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

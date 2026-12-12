@@ -20,7 +20,8 @@
     "build": "vite build desktop --base ./",
     "desktop": "npm run build && electron desktop/main.js",
     "package": "npm run build && electron-builder --publish never",
-    "format": "prettier --write src bin desktop/*.js desktop/ui test"
+    "format": "prettier --write src bin desktop/*.js desktop/ui test",
+    "test:desktop": "npm run build && node test/desktop.js"
   },
   "dependencies": {
     "@aws-sdk/client-bedrock-runtime": "3.1189.0",

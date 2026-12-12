@@ -1,0 +1,109 @@
+import { _electron } from "playwright-core";
+import { createRequire } from "node:module";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import http from "node:http";
+import assert from "node:assert/strict";
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "atlas-gui-"));
+const root = fs.realpathSync(dir);
+const state = path.join(root, ".state");
+fs.mkdirSync(state);
+fs.writeFileSync(
+  path.join(state, "config.json"),
+  JSON.stringify({ recent: [root] }),
+);
+const server = http.createServer(async (req, res) => {
+  let body = "";
+  for await (const chunk of req) body += chunk;
+  const done = JSON.parse(body).messages.at(-1).role === "tool";
+  const delta = done
+    ? { content: "Saved **hello.txt**." }
+    : {
+        tool_calls: [
+          {
+            index: 0,
+            id: "call_1",
+            function: {
+              name: "write",
+              arguments: '{"path":"hello.txt","content":"Welcome to Atlas"}',
+            },
+          },
+        ],
+      };
+  res.writeHead(200, { "content-type": "text/event-stream" });
+  res.end(
+    "data: " +
+      JSON.stringify({
+        choices: [{ delta, finish_reason: done ? "stop" : "tool_calls" }],
+      }) +
+      "\n\ndata: [DONE]\n\n",
+  );
+});
+await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+const app = await _electron.launch({
+  executablePath:
+    process.env.ATLAS_EXEC || createRequire(import.meta.url)("electron"),
+  args: [
+    ...(process.env.ATLAS_EXEC ? [] : ["desktop/main.js"]),
+    "--no-sandbox",
+    "--disable-gpu",
+  ],
+  env: { ...process.env, ATLAS_HOME: state },
+  timeout: 15000,
+});
+try {
+  const page = await app.firstWindow({ timeout: 10000 });
+  page.setDefaultTimeout(5000);
+  page.on("pageerror", (e) => console.error(e));
+  page.on("console", (e) => {
+    if (e.type() === "error") console.log(e.text());
+  });
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const shot = async (name) => {
+    if (process.env.SHOTS) {
+      await page.waitForTimeout(350);
+      await page.screenshot({
+        path: path.join(process.env.SHOTS, name + ".png"),
+      });
+    }
+  };
+  await page.locator("textarea").waitFor();
+  await shot("home");
+  await button("Select model").click();
+  await button("Custom endpoint").click();
+  await page.getByPlaceholder("my-server").fill("local");
+  await page
+    .getByPlaceholder("http://localhost:8000/v1")
+    .fill("http://127.0.0.1:" + server.address().port);
+  await page.getByPlaceholder("Enter model name").fill("atlas-test");
+  await button("Use model").click();
+  await page.locator("textarea").fill("Write welcome file");
+  await button("Send").click();
+  await button("Allow once").waitFor();
+  await shot("permit");
+  await button("Allow once").click();
+  await page.locator("article").waitFor();
+  await button("Toggle activity").click();
+  await shot("result");
+  assert.equal(
+    fs.readFileSync(path.join(root, "hello.txt"), "utf8"),
+    "Welcome to Atlas",
+  );
+  await button("Undo last edit").click();
+  await page.getByText("Undid edit to hello.txt").waitFor();
+  assert.ok(!fs.existsSync(path.join(root, "hello.txt")));
+  await page.keyboard.press("Control+n");
+  await page.locator("h1").waitFor();
+  await page.keyboard.press("Control+,");
+  await button("dark").click();
+  await page.keyboard.press("Escape");
+  await shot("dark");
+  console.log(
+    "Desktop model setup, streaming tool approval, persisted edit, undo and shortcuts passed.",
+  );
+} finally {
+  await app.close();
+  server.close();
+  fs.rmSync(root, { force: true, recursive: true });
+}
