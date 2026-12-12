@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import Ajv from "ajv";
-import { config, home } from "./store.js";
+import { config, home, memory, setMemory } from "./store.js";
 import { read, change, clip, search } from "./files.js";
 
 export function shell(root, command, signal, emit) {
@@ -181,6 +181,21 @@ export function toolbox(ctx) {
     );
   if (mode !== "plan") {
     add(
+      "remember",
+      "Save a durable project convention for future sessions only when asked. Never store credentials.",
+      schema({ note: { type: "string", maxLength: 1200, minLength: 1 } }),
+      async ({ note }) => {
+        const before = memory(root);
+        await permit({
+          kind: "memory",
+          title: "Remember for future sessions in this workspace?",
+          detail: note,
+        });
+        setMemory(root, before + "\n" + note, before);
+        return "Workspace note saved";
+      },
+    );
+    add(
       "write",
       "Create or replace an entire UTF-8 file. Prefer edit for existing files.",
       schema({ path: string, content: string }),
@@ -199,7 +214,7 @@ export function toolbox(ctx) {
       async ({ command }) => {
         await permit({
           kind: "shell",
-          title: "Run command outside the sandbox",
+          title: "Run command with your account permissions",
           detail: command,
         });
         return shell(root, command, signal, emit);

@@ -14,6 +14,8 @@ import {
 } from "../src/models.js";
 import {
   configPath,
+  memory,
+  setMemory,
   configure,
   config,
   fresh,
@@ -78,6 +80,7 @@ const commands = {
   "/changes": "Show file patches",
   "/undo": "Revert last file edit",
   "/history": "Render transcript",
+  "/memory": "Show notes, append text, or clear with --clear",
   "/skills": "List skills and MCP servers",
   "/help": "Show shortcuts",
   "/exit": "Close Atlas",
@@ -423,7 +426,11 @@ async function main() {
         const value =
           arg || (id && (await choose("Model", allModels(id), true)));
         if (value) {
-          model = value.includes("/") ? value : id + "/" + value;
+          const next =
+            id && !value.startsWith(id + "/") ? id + "/" + value : value;
+          if (!registry().has(next.split("/")[0]) || !next.includes("/"))
+            throw Error("Use provider/model");
+          model = next;
           configure((c) => (c.model = model));
         }
       } else if (name === "/new") {
@@ -454,7 +461,16 @@ async function main() {
             "No Atlas edits",
         );
       else if (name === "/undo") say("Restored " + clean(await undo(session)));
-      else if (name === "/skills")
+      else if (name === "/memory") {
+        const prior = memory(root);
+        if (arg === "--clear") {
+          if (
+            (await ask("Clear workspace notes? [y/N] ")).toLowerCase() === "y"
+          )
+            setMemory(root, "", prior);
+        } else if (arg) setMemory(root, prior + "\n" + arg, prior);
+        say(clean(memory(root)) || "No workspace notes");
+      } else if (name === "/skills")
         say(
           "Skills  " +
             clean([...skills(root).keys()].join(", ")) +

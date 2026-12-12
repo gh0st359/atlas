@@ -326,7 +326,36 @@ export function Modal({
     if (panel === "Attach files") window.atlas.call("files").then(update);
   }, [panel]);
   const [name, set] = useState(data.session?.title || "");
+  const [notes, write] = useState(data.memory);
   let content;
+  if (panel === "Workspace memory")
+    content = (
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (await act("memory", { text: notes, previous: data.memory }))
+            close();
+        }}
+      >
+        <small>
+          Atlas includes these notes in every request for this workspace. Keep
+          secrets out.
+        </small>
+        <textarea
+          className="notes"
+          autoFocus
+          placeholder="Conventions, test commands, preferences…"
+          value={notes}
+          maxLength={8000}
+          onChange={(e) => write(e.target.value)}
+        />
+        <div className="actions">
+          <small>{notes.length} / 8,000</small>
+          <span />
+          <button className="primary">Save notes</button>
+        </div>
+      </form>
+    );
   if (panel === "Models") content = <Models {...{ data, act, close }} />;
   if (panel === "Settings")
     content = (
@@ -335,6 +364,18 @@ export function Modal({
           <Cpu /> Model <small>{data.selected || "Configure"}</small>
           <ChevronRight />
         </button>
+        {data.root && (
+          <button
+            className="setting"
+            style={{ marginTop: 8 }}
+            onClick={() => show("Workspace memory")}
+          >
+            <File />
+            Workspace memory
+            <small>{data.memory ? "Edit notes" : "Add notes"}</small>
+            <ChevronRight />
+          </button>
+        )}
         <label>
           Appearance
           <div className="segments">

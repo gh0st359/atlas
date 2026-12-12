@@ -6,6 +6,8 @@ import {
   workspace,
   remember,
   config,
+  memory,
+  setMemory,
   configure,
   fresh,
   open,
@@ -33,6 +35,7 @@ function snapshot() {
   return {
     root,
     session: session && visible(session),
+    memory: root ? memory(root) : "",
     tokens: session ? totals(session) : 0,
     sessions: root ? sessions(root) : [],
     recent: c.recent,
@@ -74,6 +77,9 @@ async function action(_, op, data) {
   }
   if (active) throw Error("Stop the active task first.");
   switch (op) {
+    case "memory":
+      setMemory(root, data.text, data.previous);
+      break;
     case "state":
       break;
     case "workspace": {

@@ -212,3 +212,97 @@ test("parallel readers answer without edit privileges", async () => {
   assert.match(s.messages[2].text, /one|two/);
   assert.ok(!context(s, 10).some((m) => m.role === "tool"));
 });
+test("workspace memory requires approval even with auto-edits, and survives new sessions", async () => {
+  const { memory, setMemory } = await import("../src/store.js");
+  for (const allow of [false, true]) {
+    queue.push(call("remember", { note: "Run npm test" }), answer("Done"));
+    await run(fresh(root), {
+      mode: "edit",
+      model,
+      prompt: "remember test command",
+      approve: async () => allow,
+    });
+    assert.equal(memory(root), allow ? "Run npm test" : "");
+  }
+  queue.push(answer("npm test"));
+  await run(fresh(root), { mode: "plan", model, prompt: "how to test?" });
+  assert.match(sent.at(-1).body.messages[0].content, /Run npm test/);
+  setMemory(root, "", memory(root));
+});
+test("user-installed provider extension supports tool calls and usage", async () => {
+  const providers = path.join(process.env.ATLAS_HOME, "providers");
+  fs.mkdirSync(providers);
+  fs.writeFileSync(
+    path.join(providers, "testmodel.mjs"),
+    "export async function* stream({messages}){if(messages.at(-1).role==='user')yield {type:'call',name:'read',args:{path:'a'}};else yield {type:'text',text:messages.at(-1).text};yield {type:'done',usage:{input:1,output:2}}}",
+  );
+  configure(
+    (c) =>
+      (c.providers.testmodel = {
+        api: "extension",
+        keyless: true,
+        models: ["v1"],
+      }),
+  );
+  const s = fresh(root);
+  fs.writeFileSync(path.join(root, "a"), "extension works");
+  assert.equal(
+    await run(s, { prompt: "read file", model: "testmodel/v1" }),
+    "extension works",
+  );
+  assert.equal(totals(s), 6);
+});
+test("CLI runs piped tasks, streams parseable events and persists the session", async () => {
+  const { spawn } = await import("node:child_process");
+  queue.push(answer("cli works"));
+  const cli = spawn(process.execPath, [
+    "bin/atlas.js",
+    "--json",
+    "-m",
+    model,
+    "-C",
+    root,
+  ]);
+  let out = "",
+    err = "";
+  cli.stdout.on("data", (b) => (out += b));
+  cli.stderr.on("data", (b) => (err += b));
+  cli.stdin.end("piped input");
+  assert.equal(
+    await new Promise((resolve) => cli.on("close", resolve)),
+    0,
+    err,
+  );
+  const events = out
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line));
+  assert.equal(events.find((e) => e.type === "delta").text, "cli works");
+  assert.equal(open(root, events.at(-1).session).title, "piped input");
+});
+test("approved commands execute in the workspace and report failures", async () => {
+  const session = fresh(root);
+  queue.push(call("shell", { command: "echo Atlas" }), answer("ok"));
+  await run(session, {
+    model,
+    prompt: "echo",
+    approve: async (p) => p.kind === "shell",
+  });
+  assert.match(session.messages[2].text, /Exit 0[\s\S]*Atlas/);
+});
+test("cancellation prevents a pending approval from writing", async () => {
+  const controller = new AbortController();
+  queue.push(call("write", { path: "cancelled", content: "no" }));
+  await assert.rejects(
+    run(fresh(root), {
+      model,
+      prompt: "write",
+      signal: controller.signal,
+      approve: async () => {
+        controller.abort();
+        return true;
+      },
+    }),
+  );
+  assert.ok(!fs.existsSync(path.join(root, "cancelled")));
+});

@@ -847,3 +847,12 @@ summary {
     transition: none !important;
   }
 }
+.notes {
+  margin: 16px 0;
+  min-height: 180px;
+  background: var(--aside);
+  border: 1px solid var(--edge);
+  font: 13px/1.6 Mono;
+  padding: 12px;
+  border-radius: 9px;
+}

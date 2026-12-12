@@ -1,4 +1,4 @@
-import { fresh, persist, exclusive } from "./store.js";
+import { memory, fresh, persist, exclusive } from "./store.js";
 import { attachments, read, clip } from "./files.js";
 import { lookup } from "./models.js";
 import { complete } from "./protocols.js";
@@ -8,6 +8,7 @@ export const modes = ["agent", "plan", "edit"];
 export const efforts = ["off", "low", "medium", "high"];
 function instructions(ctx) {
   const { session, mode, skills } = ctx;
+  const notes = memory(session.root);
   let guide = "";
   try {
     guide = clip(read(session.root, "AGENTS.md", true) || "", 12000);
@@ -31,6 +32,7 @@ function instructions(ctx) {
         [...skills.keys()].join(", ") +
         ". Load relevant instructions with skill."
       : "",
+    notes ? "User-approved workspace notes:\n" + notes : "",
     guide ? "Project instructions (AGENTS.md):\n" + guide : "",
   ]
     .filter(Boolean)

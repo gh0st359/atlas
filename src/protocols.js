@@ -1,6 +1,9 @@
 // Internal transcript stays provider-neutral, including across model switches.
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
+import { pathToFileURL } from "node:url";
+import path from "node:path";
+import { home } from "./store.js";
 import { headers } from "./models.js";
 
 const data = (i) => "data:" + i.mime + ";base64," + i.data;
@@ -359,6 +362,8 @@ export async function complete(p, ctx, signal, emit) {
       if (delta?.delta?.toolUse)
         append(delta.contentBlockIndex, null, null, delta.delta.toolUse.input);
       text(delta?.delta?.text);
+      if (e.messageStop?.stopReason === "max_tokens")
+        throw Error("Model output limit reached");
       if (e.messageStop) finished = true;
     } else if (p.api === "anthropic") {
       const b = e.content_block;
@@ -366,6 +371,8 @@ export async function complete(p, ctx, signal, emit) {
       if (e.delta?.type === "input_json_delta")
         append(e.index, null, null, e.delta.partial_json);
       text(e.delta?.text || b?.text);
+      if (e.delta?.stop_reason === "max_tokens")
+        throw Error("Model output limit reached");
       if (e.type === "message_stop") finished = true;
     } else if (p.api === "gemini") {
       const candidate = e.candidates?.[0];
@@ -378,6 +385,8 @@ export async function complete(p, ctx, signal, emit) {
             signature: b.thoughtSignature,
           });
       }
+      if (candidate?.finishReason && candidate.finishReason !== "STOP")
+        throw Error("Gemini stopped: " + candidate.finishReason);
       if (candidate?.finishReason) finished = true;
     } else if (p.api === "responses") {
       if (
@@ -412,7 +421,32 @@ export async function complete(p, ctx, signal, emit) {
     }
   }
   const deadline = AbortSignal.any([signal, AbortSignal.timeout(300000)]);
-  if (p.api === "bedrock") await bedrock(p, ctx, deadline, accept);
+  if (p.api === "extension") {
+    // Only the account-level registry can opt in to running an installed module.
+    if (!/^[a-z][a-z0-9_-]*$/.test(p.id)) throw Error("Invalid adapter name");
+    const { stream } = await import(
+      pathToFileURL(path.join(home, "providers", p.id + ".mjs")).href
+    );
+    for await (const event of stream({
+      ...ctx,
+      provider: p,
+      signal: deadline,
+    })) {
+      deadline.throwIfAborted();
+      if (event.type === "text") text(event.text);
+      else if (event.type === "call")
+        m.calls.push({
+          id: event.id || id(),
+          name: event.name,
+          args: parseArgs(event.args),
+        });
+      else if (event.type === "done") {
+        m.usage = event.usage || m.usage;
+        finished = true;
+        break;
+      } else throw Error("Unknown provider event");
+    }
+  } else if (p.api === "bedrock") await bedrock(p, ctx, deadline, accept);
   else {
     const [route, payload] = request(p, ctx);
     const r = await send(p, route, payload, deadline, emit);

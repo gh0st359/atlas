@@ -138,3 +138,22 @@ export function remove(session) {
     for (const name of [file, file + ".meta"]) fs.rmSync(name, { force: true });
   });
 }
+
+// Explicit, workspace-scoped notes. Keep them out of the working tree and Git.
+export function memory(root) {
+  return load(path.join(directory(root), "memory.json"), { text: "" }).text;
+}
+export function setMemory(root, text, previous) {
+  if (typeof text !== "string" || text.length > 8000)
+    throw Error("Workspace memory is limited to 8,000 characters");
+  const file = path.join(directory(root), "memory.json");
+  fs.mkdirSync(directory(root), { recursive: true, mode: 0o700 });
+  const release = lockfile.lockSync(file, { realpath: false });
+  try {
+    if (memory(root) !== previous)
+      throw Error("Notes changed elsewhere. Reload before editing.");
+    save(file, { text: text.trim() });
+  } finally {
+    release();
+  }
+}
