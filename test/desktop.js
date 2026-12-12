@@ -6,7 +6,8 @@ import path from "node:path";
 import http from "node:http";
 import assert from "node:assert/strict";
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "atlas-gui-"));
-const root = fs.realpathSync(dir);
+const root = path.join(fs.realpathSync(dir), "atlas");
+fs.mkdirSync(root);
 const state = path.join(root, ".state");
 fs.mkdirSync(state);
 fs.writeFileSync(
@@ -96,6 +97,17 @@ try {
   await page.keyboard.press("Control+n");
   await page.locator("h1").waitFor();
   await page.keyboard.press("Control+,");
+  await button("Workspace memory Add notes").click();
+  await page.locator(".notes").fill("Run npm test after editing");
+  await button("Save notes").click();
+  await page.keyboard.press("Control+,");
+  await button("Workspace memory Edit notes").click();
+  assert.equal(
+    await page.locator(".notes").inputValue(),
+    "Run npm test after editing",
+  );
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Control+,");
   await button("dark").click();
   await page.keyboard.press("Escape");
   await shot("dark");
@@ -105,5 +117,5 @@ try {
 } finally {
   await app.close();
   server.close();
-  fs.rmSync(root, { force: true, recursive: true });
+  fs.rmSync(dir, { force: true, recursive: true });
 }

@@ -306,3 +306,25 @@ test("cancellation prevents a pending approval from writing", async () => {
   );
   assert.ok(!fs.existsSync(path.join(root, "cancelled")));
 });
+
+test("trusted MCP stdio server is discoverable and requires call approval", async () => {
+  const session = fresh(root);
+  configure(
+    (c) =>
+      (c.servers.example = {
+        command: process.execPath,
+        args: [path.resolve("test/mcp-fixture.js")],
+      }),
+  );
+  try {
+    queue.push(call("mcp_example_ping", {}), answer("ok"));
+    await run(session, {
+      model,
+      prompt: "ping",
+      approve: async (a) => a.kind === "mcp",
+    });
+    assert.equal(session.messages[2].text, "pong");
+  } finally {
+    configure((c) => delete c.servers.example);
+  }
+});
