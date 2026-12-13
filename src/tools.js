@@ -123,6 +123,12 @@ export function toolbox(ctx) {
     });
   }
   add(
+    "locate",
+    "Rank workspace files by concepts or identifiers. Returns symbol names, line numbers and excerpts.",
+    schema({ query: string }),
+    async ({ query }) => (await ctx.index.map(query)) || "No matching files",
+  );
+  add(
     "files",
     "List workspace files, optionally below a relative directory.",
     schema({ path: string }, []),
@@ -249,12 +255,14 @@ export function toolbox(ctx) {
       },
     );
   }
+  if (ctx.isolated)
+    for (const name of ["shell", "remember", "fetch"]) tools.delete(name);
   return { tools, add, permit };
 }
 
 // Only explicitly configured user-level MCP servers can start. No repo-supplied commands.
 export async function mcp(box, ctx, clients) {
-  if (ctx.mode === "plan") return;
+  if (ctx.mode === "plan" || ctx.isolated) return;
   for (const [id, spec] of Object.entries(config().servers)) {
     if (spec.disabled) continue;
     try {

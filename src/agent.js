@@ -1,5 +1,6 @@
 import { memory, fresh, persist, exclusive } from "./store.js";
 import { attachments, read, clip } from "./files.js";
+import { projectIndex } from "./index.js";
 import { lookup } from "./models.js";
 import { complete } from "./protocols.js";
 import { toolbox, skills, mcp } from "./tools.js";
@@ -8,7 +9,7 @@ export const modes = ["agent", "plan", "edit"];
 export const efforts = ["off", "low", "medium", "high"];
 function instructions(ctx) {
   const { session, mode, skills } = ctx;
-  const notes = memory(session.root);
+  const notes = ctx.notes ?? memory(session.root);
   let guide = "";
   try {
     guide = clip(read(session.root, "AGENTS.md", true) || "", 12000);
@@ -27,6 +28,10 @@ function instructions(ctx) {
     mode === "plan"
       ? "Read-only. Investigate and answer or propose a plan. Do not attempt changes."
       : "Use the available tools to act on the request.",
+    "Use locate for ranked files and symbols when the implementation spans modules. Use search for exact identifiers.",
+    ctx.isolated
+      ? "You are implementing a candidate solution in a disposable snapshot. Use write and edit directly. You cannot run commands. Do not weaken tests or change checks. Your solution will be verified separately."
+      : "",
     skills.size
       ? "Available skills: " +
         [...skills.keys()].join(", ") +
@@ -161,13 +166,22 @@ async function loop(ctx) {
     checkpoint();
     emit({ type: "message", message: m });
   };
+  ctx.index = projectIndex(session.root, signal);
   const box = toolbox(ctx);
   try {
     await mcp(box, ctx, clients);
     const system = instructions(ctx);
     for (let i = 0; i < steps; i++) {
       signal.throwIfAborted();
-      emit({ type: "status", text: "Thinking", step: i + 1 });
+      if (ctx.budget.spent >= ctx.budget.limit)
+        throw Error("Token budget reached. Continue with a new budget.");
+      emit({
+        type: "status",
+        text: "Thinking",
+        step: i + 1,
+        limit: steps,
+        spent: ctx.budget.spent,
+      });
       const messages = context(session, provider.contextChars);
       const reply = await complete(
         provider,
@@ -181,13 +195,26 @@ async function loop(ctx) {
         emit,
       );
       signal.throwIfAborted();
+      ctx.budget.spent +=
+        (reply.usage?.input || 0) + (reply.usage?.output || 0);
       record(reply);
-      if (!reply.calls.length) return reply.text;
+      const pending = () => ctx.steer?.() || [];
+      if (!reply.calls.length) {
+        const notes = pending();
+        if (!notes.length) return reply.text;
+        for (const text of notes) record({ role: "user", text });
+        continue;
+      }
+      let interrupt = [];
+
       for (const call of reply.calls) {
         signal.throwIfAborted();
         const result = { role: "tool", id: call.id, name: call.name };
         emit({ type: "tool", call });
         try {
+          interrupt.push(...pending());
+          if (interrupt.length)
+            throw Error("Action cancelled by a new user instruction.");
           const tool = box.tools.get(call.name);
           if (!tool) throw Error("Tool unavailable in this mode");
           result.text = (await tool.run(call.args)) || "(no output)";
@@ -196,7 +223,11 @@ async function loop(ctx) {
           result.text = clip(String(e.message));
         }
         record(result);
+        if (!result.error && ["write", "edit"].includes(call.name))
+          ctx.index.invalidate();
       }
+      for (const text of [...interrupt, ...pending()])
+        record({ role: "user", text });
     }
     throw Error("Step limit reached. Continue in this session to resume.");
   } finally {
@@ -212,6 +243,8 @@ export async function run(
     mode = "agent",
     reasoning = "off",
     steps = 30,
+    tokens = Infinity,
+    steer,
     signal = new AbortController().signal,
     emit = () => {},
     approve = async () => false,
@@ -219,6 +252,7 @@ export async function run(
 ) {
   if (!prompt?.trim()) throw Error("Enter a task");
   if (
+    !(tokens === Infinity || (Number.isSafeInteger(tokens) && tokens > 0)) ||
     !modes.includes(mode) ||
     !efforts.includes(reasoning) ||
     !Number.isInteger(steps) ||
@@ -242,6 +276,8 @@ export async function run(
     persist(session);
     const ctx = {
       session,
+      steer,
+      budget: { limit: tokens, spent: 0 },
       mode,
       provider,
       signal,
@@ -267,6 +303,7 @@ export async function run(
               steps: 6,
               worker: true,
               research: null,
+              steer: null,
               mode: "plan",
               emit: () => {},
             });
@@ -286,5 +323,27 @@ export async function run(
       fixIncomplete(session);
       persist(session);
     }
+  });
+}
+
+export async function candidateTurn(
+  session,
+  { model, notes, prompt, signal, emit, steps, budget, reasoning },
+) {
+  session.messages.push({ role: "user", text: prompt });
+  return loop({
+    session,
+    notes,
+    mode: "edit",
+    worker: true,
+    isolated: true,
+    steps,
+    budget,
+    reasoning,
+    provider: lookup(model),
+    signal,
+    emit,
+    skills: skills(session.root),
+    approve: async () => false,
   });
 }

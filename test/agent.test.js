@@ -328,3 +328,48 @@ test("trusted MCP stdio server is discoverable and requires call approval", asyn
     configure((c) => delete c.servers.example);
   }
 });
+
+test("a new instruction interrupts pending tools and enters the active turn", async () => {
+  const session = fresh(root),
+    notes = [];
+  queue.push(
+    call("write", { path: "skip-me", content: "oops" }),
+    answer("I stopped"),
+  );
+  await run(session, {
+    model,
+    prompt: "write",
+    mode: "edit",
+    steer: () => notes.splice(0),
+    emit: (e) => {
+      if (e.type === "tool") notes.push("Actually, don't change any files.");
+    },
+  });
+  assert.ok(!fs.existsSync(path.join(root, "skip-me")));
+  assert.match(sent.at(-1).body.messages.at(-1).content, /Actually/);
+});
+test("usage budget stops additional requests", async () => {
+  const event = call("read", { path: "a" });
+  event.push({ usage: { prompt_tokens: 25, completion_tokens: 9 } });
+  queue.push(event);
+  await assert.rejects(
+    run(fresh(root), { model, prompt: "read", tokens: 25 }),
+    /Token budget/,
+  );
+});
+test("ranked retrieval finds definitions and refreshes after changes", async () => {
+  const { projectIndex } = await import("../src/index.js");
+  const idx = projectIndex(root);
+  fs.writeFileSync(
+    path.join(root, "helper.js"),
+    "export function parseInvoice() {return 1}",
+  );
+  fs.writeFileSync(path.join(root, "docs.txt"), "invoice ".repeat(20));
+  assert.equal((await idx.rank("parse invoice"))[0].name, "helper.js");
+  fs.writeFileSync(
+    path.join(root, "helper.js"),
+    "export function calculateTotal() {}",
+  );
+  idx.invalidate();
+  assert.match(await idx.map("calculate total"), /calculateTotal:1/);
+});
