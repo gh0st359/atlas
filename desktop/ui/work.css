@@ -1,0 +1,188 @@
+.workLayout {
+  display: grid;
+  grid-template-columns: minmax(220px, 30%) minmax(0, 1fr);
+  min-height: 0;
+  flex: 1;
+}
+.workLeft {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  padding: 21px 13px 10px;
+  border-right: 1px solid var(--line);
+}
+.workTabs {
+  display: flex;
+  padding: 3px;
+  background: var(--aside);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.workTabs button {
+  flex: 1;
+  padding: 6px 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.workTabs button.selected {
+  background: var(--bg);
+  color: var(--ink);
+  box-shadow: 0 1px 4px var(--shadow);
+}
+.workFilter {
+  position: relative;
+}
+.workFilter svg {
+  position: absolute;
+  top: 11px;
+  left: 10px;
+  color: var(--muted);
+}
+.workFilter input {
+  padding-left: 34px;
+}
+.workCount {
+  font-size: 12px;
+  color: var(--muted);
+  padding-left: 6px;
+}
+.workList {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow: auto;
+  min-height: 0;
+}
+.workList button {
+  text-align: left;
+  justify-content: flex-start;
+  padding: 10px;
+  flex: none;
+}
+.workList button.selected {
+  background: var(--tint);
+  color: var(--accent);
+}
+.workList button > div {
+  min-width: 0;
+}
+.workList button b,
+.workList button small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.workList button b {
+  font-weight: 550;
+  margin-bottom: 3px;
+}
+.workList .warn {
+  color: var(--alert);
+}
+.symbolBadge {
+  border-radius: 6px;
+  background: var(--aside);
+  border: 1px solid var(--line);
+  color: var(--accent);
+  font: 550 11px Mono;
+  min-width: 25px;
+  padding: 5px 4px;
+}
+.workDetail {
+  overflow: auto;
+  min-width: 0;
+  padding: clamp(22px, 3vw, 52px);
+  overflow-wrap: anywhere;
+}
+.workDetail h2 {
+  font-size: 22px;
+  letter-spacing: -0.6px;
+  line-height: 1.35;
+  margin: 15px 0;
+}
+.workDetail p {
+  color: var(--text);
+  line-height: 1.7;
+}
+.workDetail pre {
+  font: 12px/1.75 Mono;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--aside);
+}
+.workDetail pre.signature {
+  font-size: 14px;
+  margin: 18px 0;
+}
+.workDetail .row input {
+  min-width: 0;
+}
+.workEmpty {
+  display: flex;
+  flex: 1;
+  height: 100%;
+  justify-content: center;
+  align-items: center;
+  flex-direction: column;
+  gap: 12px;
+  text-align: center;
+  color: var(--muted);
+  padding: 20px;
+}
+.workEmpty strong {
+  font-weight: 585;
+  font-size: 18px;
+  color: var(--ink);
+  letter-spacing: -0.4px;
+}
+.workEmpty p {
+  max-width: 325px;
+  margin: 0;
+}
+.workRef {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  justify-content: start;
+  align-items: start;
+  text-align: left;
+  white-space: normal;
+  border-bottom: 1px solid var(--line);
+  padding: 11px;
+  gap: 4px;
+}
+.workRef code {
+  font: 12px/1.65 Mono;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.workDiff {
+  margin-top: 20px;
+}
+.workDiff .patch {
+  max-height: none;
+}
+@media (max-width: 935px) {
+  .workLayout {
+    grid-template-columns: 204px minmax(0, 1fr);
+  }
+  .workLeft {
+    padding: 14px 8px;
+  }
+  .workDetail {
+    padding: 18px;
+  }
+  .workTabs button {
+    padding: 5px;
+  }
+}
+.workDiff .unified {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  margin-top: 8px;
+}

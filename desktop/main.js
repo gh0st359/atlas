@@ -22,6 +22,7 @@ import { catalog, connect, disconnect, discover } from "../src/models.js";
 import { visible, run, totals, transcript } from "../src/agent.js";
 import { undo, walk } from "../src/files.js";
 import { compete, history, review, applyCandidate } from "../src/arena.js";
+import { code, preview, acceptRename } from "../src/code.js";
 import { skills } from "../src/tools.js";
 
 app.setName("Atlas");
@@ -146,6 +147,24 @@ async function action(_, op, data) {
     case "reasoning":
       configure((c) => (c.reasoning = data));
       break;
+    case "code":
+      if (!root) throw Error("Choose a workspace first");
+      return preview(await code(root, data));
+    case "code-apply": {
+      if (!root || data?.action !== "rename")
+        throw Error("Preview the rename first");
+      active = new AbortController();
+      try {
+        const result = await code(root, data, active.signal);
+        active.signal.throwIfAborted();
+        if (preview(result).stamp !== data.stamp)
+          throw Error("Files changed since preview. Check the rename again.");
+        session = await acceptRename(root, result);
+      } finally {
+        active = null;
+      }
+      break;
+    }
     case "arena-list":
       return root ? history(root) : [];
     case "arena-review":

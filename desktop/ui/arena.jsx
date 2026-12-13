@@ -40,7 +40,7 @@ const commas = (n) => n.toLocaleString();
 const duration = (t) => (t / 1000).toFixed(1) + "s";
 const markers = ["A", "B", "C", "D"];
 
-function Unified({ patch }) {
+export function Unified({ patch }) {
   let a = 0,
     b = 0;
   return (

@@ -38,7 +38,9 @@ import {
   ClipboardList,
   Zap,
   Layers,
+  CodeXml,
 } from "lucide-react";
+import { Code } from "./code";
 import { Arena } from "./arena";
 import { Logo, Terrain } from "./art";
 import { Btn, Modal, Review, Patch, base, key } from "./panels";
@@ -217,6 +219,7 @@ function App() {
             "remove",
             "fork",
             "arena-apply",
+            "code-apply",
           ].includes(op)
         ) {
           if (op !== "workspace") goArena(false);
@@ -349,6 +352,7 @@ function App() {
     focus();
   }
   const commands = [
+    { icon: CodeXml, name: "Code intelligence", action: () => goArena("code") },
     {
       icon: Layers,
       name: "Arena",
@@ -428,11 +432,19 @@ function App() {
             <button
               aria-label="Arena"
               disabled={busy}
-              className={arena ? "on" : ""}
+              className={arena === true ? "on" : ""}
               onClick={() => goArena(true)}
             >
               <Layers />
               Arena
+            </button>
+            <button
+              disabled={busy}
+              className={arena === "code" ? "on" : ""}
+              onClick={() => goArena("code")}
+            >
+              <CodeXml />
+              Code intelligence
             </button>
             <button disabled={busy} onClick={() => show("Search")}>
               <Search />
@@ -469,7 +481,13 @@ function App() {
           </footer>
         </aside>
       )}
-      {arena ? (
+      {arena === "code" ? (
+        <Code
+          key={d.root}
+          {...{ d, act, side, toggle, show, error, warn, wait }}
+          close={() => goArena(false)}
+        />
+      ) : arena ? (
         <Arena
           key={d.root}
           data={d}

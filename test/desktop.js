@@ -167,6 +167,35 @@ try {
     fs.readFileSync(path.join(root, "batches.cjs"), "utf8"),
     /Math.ceil/,
   );
+  fs.writeFileSync(
+    path.join(root, "rates.ts"),
+    "export function calculateRate(n: number) { return n * 42; }",
+  );
+  fs.writeFileSync(
+    path.join(root, "billing.ts"),
+    'import { calculateRate } from "./rates";\nexport const total = calculateRate(3);',
+  );
+  await button("Code intelligence").click();
+  await button("calculateRate in rates.ts").click();
+  await page.getByPlaceholder("New symbol name").fill("hourlyRate");
+  await shot("code");
+  await button("Preview rename").click();
+  await button("Apply rename").waitFor();
+  await shot("rename");
+  await button("Apply rename").click();
+  await page.getByText(/Updated 3 references/).waitFor();
+  assert.match(
+    fs.readFileSync(path.join(root, "billing.ts"), "utf8"),
+    /hourlyRate/,
+  );
+  await button("Toggle activity").click();
+  await button("Undo last edit").click();
+  await page.getByText(/Undid edit to .*ts/).waitFor();
+  assert.match(
+    fs.readFileSync(path.join(root, "billing.ts"), "utf8"),
+    /calculateRate/,
+  );
+  await button("Close activity").click();
   console.log(
     "Desktop model setup, streaming tool approval, persisted edit, undo and shortcuts passed.",
   );
