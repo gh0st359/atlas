@@ -8,6 +8,14 @@ The default engine tests isolate the Atlas profile in a temporary folder. They c
 
 The desktop test launches Electron against a local HTTP fixture, configures a provider, submits a prompt, approves the diff, checks the file, undoes the edit, and exercises settings and keyboard shortcuts. It also verifies two Arena candidates, applies one patch, undoes it and completes a separate local JavaScript repair. Set `ATLAS_EXEC` to the absolute path of an extracted executable to test a package. Use `SHOTS` to capture the welcome view, approval prompt, activity view and dark theme.
 
+## Distribution checks
+
+The [private 0.3.0 draft](https://github.com/gh0st359/atlas/releases/tag/untagged-ef8cbc854c4efc2cfa2a) has eight desktop packages, four portable CLI archives and a SHA-256 manifest. The [archive run](https://github.com/gh0st359/atlas/actions/runs/49059059204) collected the successful native build. The [repository copy of the manifest](releases/0.3.0-SHA256SUMS) was reconstructed from GitHub’s digest metadata for the twelve package uploads. Its SHA-256 matches the uploaded manifest.
+
+The [extracted CLI checks](https://github.com/gh0st359/atlas/actions/runs/49059123701) use the runtime shipped inside each downloaded archive. They launch the wrapper from a directory with spaces, run local repair on a temporary project, confirm that the source stays unchanged before apply, apply the patch, undo it and check the restored text. A temporary random credential exercises the native keychain. The test reads it back, confirms that the profile excludes it and verifies its deletion. No model endpoint is called.
+
+These checks exercise the application binaries and CLI archives on clean runners. They do not verify installation on an arbitrary end-user machine, OS publisher trust, Gatekeeper acceptance or notarization. The standard desktop builds have no publisher certificate. A production rollout needs signing credentials, distribution terms for end users, and validation against the specific providers and tasks intended for launch.
+
 ## Manual local inference and handoff
 
 This acceptance check used a real Qwen3 0.6B Q8 model through llama.cpp b13171 with tool calling enabled, an 8K context, thinking disabled and an isolated disposable project. Neither the weights nor the inference service ship with Atlas.
