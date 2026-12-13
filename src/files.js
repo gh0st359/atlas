@@ -188,21 +188,84 @@ export async function change(
   session.changes.push({ name, before, afterHash: hash(after), patch });
   return "Saved " + name;
 }
+// Validate the full set first. A synchronous commit keeps competing Atlas
+// operations in this process out of the transaction. Cross-process changes
+// are checked again immediately before each rename.
+function transact(root, entries, commit) {
+  const seen = new Set();
+  for (const { name, before } of entries) {
+    const key = resolveFile(root, name);
+    if (seen.has(key)) throw Error("Duplicate target: " + name);
+    seen.add(key);
+    if (read(root, name, true) !== before)
+      throw Error("File changed: " + name + ". No edits applied.");
+  }
+  const done = [];
+  try {
+    for (const entry of entries) {
+      replace(root, entry.name, entry.before, entry.after);
+      done.push(entry);
+    }
+    commit();
+  } catch (e) {
+    const conflicts = [];
+    for (const { name, before, after } of done.reverse()) {
+      try {
+        replace(root, name, after, before);
+      } catch {
+        conflicts.push(name);
+      }
+    }
+    if (conflicts.length)
+      throw Error(
+        e.message + " · Rollback needs review: " + conflicts.join(", "),
+      );
+    throw e;
+  }
+}
+export async function applySet(session, entries) {
+  if (!entries.length) throw Error("No changes to apply");
+  return exclusive(session, () => {
+    const batch = randomUUID();
+    const updates = entries.map(({ name, before, after, patch }) => ({
+      batch,
+      name,
+      before,
+      afterHash: hash(after),
+      patch,
+    }));
+    const next = { ...session, changes: [...session.changes, ...updates] };
+    transact(session.root, entries, () => persist(next));
+    Object.assign(session, next);
+  });
+}
 export async function undo(session) {
   return exclusive(session, () => {
     const last = session.changes.at(-1);
     if (!last) throw Error("No Atlas file edits to undo");
-    const current = read(session.root, last.name);
-    if (hash(current) !== last.afterHash)
-      throw Error("File changed since this edit. Undo cancelled.");
-    replace(session.root, last.name, current, last.before);
-    session.changes.pop();
-    session.messages.push({
-      role: "notice",
-      text: "Undid edit to " + last.name,
+    const group = last.batch
+      ? session.changes.filter((c) => c.batch === last.batch)
+      : [last];
+    const entries = group.map((item) => {
+      const current = read(session.root, item.name, true);
+      if (current === null || hash(current) !== item.afterHash)
+        throw Error(
+          "File changed since this edit. Undo cancelled: " + item.name,
+        );
+      return { name: item.name, before: current, after: item.before };
     });
-    persist(session);
-    return last.name;
+    const names = group.map((c) => c.name).join(", ");
+    const next = {
+      ...session,
+      changes: session.changes.slice(0, -group.length),
+      messages: [
+        ...session.messages,
+        { role: "notice", text: "Undid edit to " + names },
+      ],
+    };
+    transact(session.root, entries, () => persist(next));
+    Object.assign(session, next);
+    return names;
   });
 }
 export function attachments(root, names) {
