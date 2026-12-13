@@ -52,6 +52,7 @@ export async function arenaCLI(
               "s",
           ),
       );
+      if (lane.reduced) say(blue("     Smaller patch verified"));
       if (lane.error) print("     " + lane.error);
       if (full) {
         if (lane.answer) print("\n" + lane.answer);
@@ -149,6 +150,7 @@ export async function arenaCLI(
     prompt: argv.join(" "),
     models,
     check: o.check,
+    salvage: o.salvage,
     steps: Number(o.steps ?? 20),
     repairs: Number(o.repairs ?? 1),
     tokens: Number(o.tokens ?? 120000),

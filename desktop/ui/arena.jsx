@@ -115,6 +115,13 @@ function Details({ lane, data }) {
       {lane.error && <div className="error">{lane.error}</div>}
       {tab === "Changes" && (
         <>
+          {lane.reduced && (
+            <div className="confirmation">
+              <ShieldCheck />
+              Smaller patch verified. Open Checks to review the discarded
+              change.
+            </div>
+          )}
           {lane.answer && (
             <details className="answer">
               <summary>
@@ -151,7 +158,9 @@ function Details({ lane, data }) {
             <>
               <pre>$ {data.check}</pre>
               {data.baseline && check(data.baseline, "Baseline", -1)}
-              {lane.checks.map((v, i) => check(v, "Attempt " + (i + 1), i))}
+              {lane.checks.map((v, i) =>
+                check(v, v.label || "Attempt " + (i + 1), i),
+              )}
             </>
           ) : (
             <div className="quiet">No verification command supplied</div>
@@ -199,6 +208,7 @@ export function Arena({
   const [check, command] = useState(""),
     [trusted, allow] = useState(false),
     [advanced, options] = useState(false);
+  const [salvage, trim] = useState(false);
   const [repairs, retry] = useState(1),
     [steps, limit] = useState(20),
     [tokens, budget] = useState(120000);
@@ -266,6 +276,7 @@ export function Arena({
         models,
         check,
         repairs,
+        salvage,
         steps,
         tokens,
         trusted,
@@ -454,6 +465,17 @@ export function Arena({
                   account permissions, including retries.
                 </label>
               )}
+              {check.trim() && (
+                <label className="authorize">
+                  <input
+                    type="checkbox"
+                    checked={salvage}
+                    onChange={(e) => trim(e.target.checked)}
+                  />
+                  Try smaller patches after a failed repair · up to six extra
+                  checks per candidate
+                </label>
+              )}
               {advanced && (
                 <div className="limits">
                   <label>
@@ -590,6 +612,7 @@ export function Arena({
                   </button>
                 ) : (
                   !busy &&
+                  run.finished &&
                   ["ready", "passed"].includes(lane.status) && (
                     <button className="primary" onClick={() => ask(true)}>
                       Apply patch <ArrowRight />

@@ -164,6 +164,7 @@ async function action(_, op, data) {
           models: data.models,
           check: data.check,
           repairs: data.repairs,
+          salvage: data.salvage === true,
           steps: data.steps,
           tokens: data.tokens,
           reasoning: config().reasoning,

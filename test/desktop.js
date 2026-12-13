@@ -122,7 +122,7 @@ try {
     path.join(root, "verify.cjs"),
     "if(!require('node:fs').existsSync('hello.txt'))process.exit(1)",
   );
-  await page.getByRole("checkbox").check();
+  await page.getByRole("checkbox", { name: /I trust/ }).check();
   await shot("arena");
   await button("Run Arena").click();
   await button("Apply patch").waitFor();

@@ -10,6 +10,7 @@ import { complete } from "./protocols.js";
 import { applySet, change, read, walk, resolveFile, clip } from "./files.js";
 import { home, load, save, memory, fresh, hash } from "./store.js";
 import { shell } from "./tools.js";
+import { subsets } from "./subsets.js";
 import { lookup } from "./models.js";
 
 export const strategies = [
@@ -232,6 +233,7 @@ export async function compete(
     prompt,
     models,
     check = "",
+    salvage = false,
     repairs = 1,
     steps = 20,
     tokens = 120000,
@@ -265,6 +267,7 @@ export async function compete(
     date,
     prompt,
     check,
+    salvage,
     repairs,
     steps,
     tokens,
@@ -412,6 +415,18 @@ export async function compete(
               update("ready");
               break;
             }
+            if (
+              lane.edits.some((e) =>
+                check
+                  .split(/[\s'"]+/)
+                  .some(
+                    (token) => path.normalize(token) === path.normalize(e.name),
+                  ),
+              )
+            )
+              throw Error(
+                "A candidate modified the verification command or a named input. Review the patch manually.",
+              );
             update("checking");
             const result = await checkCopy(
               base,
@@ -421,6 +436,36 @@ export async function compete(
               lane.edits,
             );
             lane.checks.push(result);
+            if (
+              !result.passed &&
+              attempt >= repairs &&
+              salvage &&
+              !data.baseline.passed
+            ) {
+              for (const variant of subsets(lane.edits)) {
+                lane.actions.push({ name: "verify", detail: variant.label });
+                update("checking");
+                const trial = await checkCopy(
+                  base,
+                  path.join(area, "test" + i),
+                  check,
+                  signal,
+                  variant.edits,
+                );
+                lane.checks.push({ ...trial, label: variant.label });
+                if (trial.passed) {
+                  lane.edits = variant.edits;
+                  lane.answer =
+                    "The initial patch failed. A smaller patch passed after Atlas tested this change: " +
+                    variant.label +
+                    ".";
+                  lane.reduced = true;
+                  break;
+                }
+              }
+              update(lane.reduced ? "passed" : "failed");
+              break;
+            }
             if (result.passed || attempt >= repairs) {
               update(result.passed ? "passed" : "failed");
               break;
@@ -450,6 +495,8 @@ export async function applyCandidate(root, id, number) {
   const release = await lock.lock(file);
   try {
     const data = get(root, id);
+    if (!data.finished)
+      throw Error("Wait for the Arena run to finish before applying a patch");
     if (data.applied) throw Error("This run has already been applied");
     const lane = data.lanes.find((l) => l.number === number);
     if (!lane || !["ready", "passed"].includes(lane.status))

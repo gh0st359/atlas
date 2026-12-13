@@ -77,6 +77,7 @@ const help =
   "      --tokens number         Stop after reported token usage reaches limit\n" +
   "      --check command         Arena verification on fresh copies\n" +
   "      --repairs number        Arena retries after failed checks (0–3)\n" +
+  "      --salvage               Test up to six smaller patches per failed candidate\n" +
   "      --trust-check           Authorize local execution of generated code\n" +
   "      --json                  Stream JSON lines. Never prompts for approval.\n";
 const commands = {
@@ -227,6 +228,7 @@ async function main() {
       cwd: { type: "string", short: "C" },
       model: { type: "string", short: "m", multiple: true },
       check: { type: "string" },
+      salvage: { type: "boolean" },
       repairs: { type: "string" },
       tokens: { type: "string" },
       "trust-check": { type: "boolean" },

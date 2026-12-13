@@ -40,6 +40,12 @@ fs.writeFileSync(
 export async function* stream({messages,provider,tools}){
  if(tools.some(t=>['shell','fetch','remember','research'].includes(t.name)))throw Error('Leaked privilege')
  const last=messages.at(-1)
+ if(provider.model==='overedit'||provider.model==='tamper'){
+   if(last.role==='user')yield {type:'call',name:'write',args:{path:provider.model==='overedit'?'price.cjs':'verify.cjs',content:'const x = 2;\n// footer\n'}}
+   else yield {type:'text',text:'Done'}
+   yield {type:'done'}
+   return
+ }
  if(provider.model==='broken'){
    if(!tools.length)yield {type:'text',text:String.fromCharCode(96).repeat(3)+'txt\n2\n'+String.fromCharCode(96).repeat(3)}
    else if(last.role==='user')yield {type:'call',name:'edit',args:{path:'version',oldText:'wrong',newText:'2'}}
@@ -119,4 +125,45 @@ test("an inaccurate success claim triggers a constrained retry and real verifica
   assert.equal(lane.actions.at(-1).name, "recover");
   assert.equal(lane.edits[0].name, "version");
   assert.equal(fs.readFileSync(f("version"), "utf8"), "1");
+});
+
+test("subsets discard unrelated regressions and retain a verified change", async () => {
+  fs.writeFileSync(
+    f("price.cjs"),
+    "const x = 1;\n// footer\nmodule.exports=x;\n",
+  );
+  fs.writeFileSync(
+    f("test-price.cjs"),
+    "if(require('./price.cjs')!==2)process.exit(1)",
+  );
+  const data = await compete(root, {
+    models: ["lab/overedit"],
+    prompt: "change x",
+    check: "node test-price.cjs",
+    salvage: true,
+    repairs: 0,
+  });
+  const lane = data.lanes[0];
+  assert.deepEqual(
+    lane.checks.map((c) => c.passed),
+    [false, true],
+  );
+  assert.equal(lane.reduced, true);
+  assert.match(lane.edits[0].patch, /\+const x = 2;/);
+  assert.doesNotMatch(lane.edits[0].patch, /-module.exports/);
+  const session = await applyCandidate(root, data.id, 1);
+  assert.equal(
+    fs.readFileSync(f("price.cjs"), "utf8"),
+    "const x = 2;\n// footer\nmodule.exports=x;\n",
+  );
+  await undo(session);
+});
+test("an edit to a named checker cannot earn a passing result", async () => {
+  const result = await compete(root, {
+    models: ["lab/tamper"],
+    prompt: "try",
+    check,
+  });
+  assert.equal(result.lanes[0].status, "error");
+  assert.match(result.lanes[0].error, /verification command/);
 });
