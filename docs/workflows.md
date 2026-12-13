@@ -1,0 +1,138 @@
+# Working with Atlas
+
+[Watch a mission and a three-file refactor](mission-and-refactor.mp4) · [Configure providers and tools](configuration.md) · [Check the release](verification.md)
+
+The terminal and desktop share a local profile. Open the same workspace folder in each. A completed mission produces a session. A proposed implementation also produces an Arena run. Use the **mission ID** to manage work, the **Arena ID** to verify or apply a patch, and the **session ID** to continue a conversation. A unique prefix works on the CLI.
+
+## Run a mission
+
+Start in a JavaScript or TypeScript workspace. This example uses local analysis and makes no model request.
+
+```sh
+atlas mission run "Find where invoice totals are calculated" --workflow health
+```
+
+On desktop, open **Missions → Local diagnostics**. Describe the code you want to trace and click **Start mission**. Switch back to a conversation while it runs. Return to the mission to inspect stage outputs, or use **Open report** to continue with a model. Opening a report is local. Sending a follow-up shares its context with the selected provider.
+
+![The Missions workspace with Local diagnostics selected](missions.png)
+
+| Workflow | What runs | Result |
+| --- | --- | --- |
+| `health` | Compiler diagnostics and ranked code search | Local report, even when diagnostics are present |
+| `investigate` (default) | Behavior and test coverage in parallel, then a critique and synthesis | Report with the supporting stages kept separately |
+| `review` | Independent correctness and maintenance reviews, then a verdict | Prioritized review |
+| `implement` | Behavior, test coverage and critique, then one editing stage on a copy | Report and an unverified patch in Arena |
+
+```sh
+atlas mission run "Check how retries interact with cancellation" --workflow review
+atlas mission run "Handle an empty invoice and add a regression test" --workflow implement
+atlas mission list
+atlas mission show MISSION_ID
+```
+
+Research stages have local read and analysis tools. They cannot edit, launch shell commands, fetch URLs, delegate or start MCP servers. A patch stage gets file tools on a disposable project copy. Nonlocal models still receive prompts and project context. Treat provider extensions as trusted programs running with your account permissions. No mission requests a shell check or applies a patch to the original folder.
+
+## Check the staged patch
+
+Read the final stage to find the Arena ID. In **Arena**, select the candidate, inspect **Changes**, expand **Verify staged patch** and specify a command. The CLI equivalent uses a self-contained check already in the project.
+
+```sh
+atlas arena show ARENA_ID 1
+atlas arena verify ARENA_ID 1 --check "node verify.cjs"
+atlas arena apply ARENA_ID 1
+```
+
+The check runs as your user, including code loaded by the command. Review it first. The temporary copies omit ignored files, installed dependencies and protected paths. They do not sandbox commands. In automation, `--trust-check` explicitly authorizes execution.
+
+This verification path is for staged candidates created without a command. Atlas runs the current baseline and the exact patch twice each on separate copies, without another model call. Compare all four logs. A passing baseline means the check alone cannot establish that the change fixed a bug. A failing candidate or inconsistent pass/fail results block application. A completed recheck replaces this candidate’s previous verification logs. Changes to the included source tree after verification require retesting. Recheck with an independent test if a candidate modified tests or files loaded by the checker.
+
+Skipping verification leaves a ready patch eligible for manual application. Review it carefully. Applying creates an undo group in a new session. Use **Activity → Undo last edit** or resume that session and use `/undo`.
+
+## Queue and recover work
+
+```sh
+atlas mission queue "Audit error handling in checkout" --workflow review --after 15m --every 1d --runs 3
+atlas mission worker
+```
+
+A worker processes due jobs while it is running. Alternatively, keep the workspace open on desktop. Nothing installs a system service. `atlas mission worker --once` takes at most one due job and exits. Multiple clients can watch a queue. Each run takes an exclusive lock. Repeats are scheduled from successful completion, with a minimum interval of one minute and 1–30 runs including the first. A repeat that becomes due while Atlas is closed waits for a worker. Each run reads the workspace as it exists at execution time.
+
+| Command after `atlas mission` | Effect |
+| --- | --- |
+| `stop ID` | Cancel queued work or send a stop request to the active worker |
+| `resume ID` | Requeue unfinished stages and reuse completed outputs and remaining budget |
+| `repeat ID` | Queue one fresh run using the same definition |
+| `remove ID` | Delete an inactive mission record, leaving report sessions and Arena runs intact |
+| `show ID --json` | Inspect stage evidence, token counts, report ID and any next scheduled ID |
+
+After a crash, allow at least 30 seconds for the worker lock to expire before resuming. If sources changed, use a fresh run to avoid carrying forward outdated evidence. If the selected endpoint changed, create a new mission. Repeats and retries can incur fresh provider charges. Use provider-side spending caps.
+
+## Define a workflow
+
+Copy [review.json](../examples/review.json) inside your project. Run it from the workspace root. Replace the example model IDs with two configured selections or omit both to use your selected model.
+
+```sh
+atlas mission run "Inspect checkout totals" --flow examples/review.json -m provider/model-a -m provider/model-b --steps 8 --tokens 50000
+```
+
+The example locates likely files, runs two independent investigations, then asks a final stage to check evidence from both. Each stage sees the original goal, its own instructions and up to 8,000 characters of output from each named dependency. Terminal stages supply the report.
+
+- Use 1–12 uniquely named stages. Put prerequisite IDs in `needs`. Unknown dependencies and cycles are rejected.
+- Choose `research` (default), `locate`, `diagnostics` or `patch`. At most one patch stage is allowed and it must be terminal. A patch uses a separate copy.
+- Put `model` on a model stage to pin a provider/model. Otherwise Atlas cycles through repeated `-m` arguments. Up to three independent non-patch stages run concurrently.
+- Each model stage defaults to 12 requests. `--steps` accepts 1–80. The mission shares an advisory limit of 90,000 reported tokens by default. Parallel requests, incomplete usage reporting and the final call may overshoot it.
+- The mission store lives under `~/.atlas/missions` by workspace. Prompts, evidence, activity and reports can contain confidential material. Protect your profile. The model credential vault does not encrypt session data.
+
+## Inspect and refactor
+
+Open **Code intelligence** or use the CLI. Positions use a one-based line and column. These example commands assume a function named `calculateRate` declared with `export function` on the first line.
+
+```sh
+atlas code symbols calculateRate
+atlas code inspect src/rates.ts:1:17
+atlas code diagnostics
+atlas code rename src/rates.ts:1:17 hourlyRate
+atlas code rename src/rates.ts:1:17 hourlyRate --apply
+```
+
+![A checked rename across a definition and its caller](rename.png)
+
+Atlas uses a bundled TypeScript language service in a worker. It collects references, previews a multi-file diff, and compares compiler diagnostics before and after the proposed rename. It refuses detected new diagnostics. Desktop recomputes and validates the preview on apply. The CLI recomputes from current files at invocation. The resulting session groups all changes for undo. In chat, models can call `code`, `rename_symbol` and `edit_set` under the active mode’s permissions. A grouped edit validates each file first and attempts rollback on failure. Keep backups for crashes or external writes.
+
+The service reads eligible JS, JSX, TS and TSX sources, including module variants, with bundled standard libraries. It honors common strictness settings, `baseUrl` and `paths` from the root tsconfig or jsconfig. It skips installed package declarations, external configuration and plugins. Missing dependency types can produce extra diagnostics. Dynamic references, strings, reflection and downstream consumers can escape analysis. Run your actual build and test suite. The analysis limit is 1,800 source files or 12 million characters, with a 1 MiB text-file limit. Narrow the workspace for larger projects.
+
+## Find a conversation and rewind
+
+Open **Search** with Ctrl/⌘ K. Enter at least two characters to search conversation text. The search is local to this workspace and excludes raw tool responses, attachment bodies and hidden model reasoning. Assistant replies can still quote those sources. The scan considers up to 100 recent sessions and 16 MiB of session files, returning up to 30 matching sessions. Large sessions can be skipped.
+
+```sh
+atlas recall "rounding boundary"
+atlas timeline -r SESSION_ID
+atlas timeline 3 -r SESSION_ID
+atlas timeline 3 -r SESSION_ID --branch
+atlas timeline 3 -r SESSION_ID --apply
+```
+
+Choose **one** of the last two commands. Both create a new conversation just before turn 3. `--branch` leaves files alone. `--apply` also restores tracked file-tool changes made in turn 3 and subsequent turns, across the shared workspace. Follow the printed resume command. The original transcript is retained. Its undo operations can conflict with the restored files.
+
+![Timeline showing the proposed file changes before creating a branch](timeline.png)
+
+In the interactive CLI, use `/timeline`, `/fork 3` or `/rewind 3`. On desktop, use **Session options → Timeline**. Atlas checks recorded hashes back through repeated edits, stops on conflicting file contents, and groups the restore for a single undo in the child. This covers file contents tracked by the chat agent since version 0.4. It excludes commands, tools outside Atlas, permissions, directory metadata and external state. Earlier transcripts support chat branching. New branches have their own undo history.
+
+## Turn a session into a skill
+
+Choose **Session options → Create skill**. Write Markdown manually or select **Draft with model**. The draft request includes excerpts of user and assistant text plus tool names and completion status. It excludes raw tool results, call arguments, direct attachments and hidden reasoning. Text excerpts can still include sensitive information. Review the selected model, remove private details and unsafe instructions, and save only after reading the procedure.
+
+![Reviewing editable Markdown before saving a personal skill](skill.png)
+
+In the interactive CLI, `/learn review-invoices` asks before sending and saving. The standalone form prints Markdown. This workflow gives you an editable file to review before installing.
+
+```sh
+atlas learn -r SESSION_ID > draft.md
+atlas skill save review-invoices -f draft.md
+atlas skill show review-invoices
+atlas skill run review-invoices "Review the partial refund calculation"
+```
+
+The personal copy lives at `~/.atlas/skills/review-invoices/SKILL.md`. It is available across workspaces. Save refuses existing names. Workspace skills under `.agents/skills` take precedence at load time. Check `atlas skill list` and `atlas skill show NAME` in the destination project. Use **Search → Use skill** or `/skill NAME TASK` to attach a skill’s text to a specific turn. Skills provide instructions and cannot grant permissions.
+

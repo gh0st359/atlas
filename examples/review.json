@@ -1,0 +1,20 @@
+{
+  "stages": [
+    { "id": "Map", "kind": "locate" },
+    {
+      "id": "Contracts",
+      "needs": ["Map"],
+      "prompt": "Find the affected public interfaces. Trace two callers to their definitions. Cite paths and line numbers."
+    },
+    {
+      "id": "Tests",
+      "needs": ["Map"],
+      "prompt": "Find existing regression tests. Give a minimal input and expected result for each uncovered boundary case."
+    },
+    {
+      "id": "Decision",
+      "needs": ["Contracts", "Tests"],
+      "prompt": "Read the cited lines. Discard unsupported findings. Give the highest-priority issues, a reproduction for each and any remaining uncertainty."
+    }
+  ]
+}

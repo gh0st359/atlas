@@ -1,5 +1,7 @@
 # Models, tools and storage
 
+For scheduling, code analysis, session history and skill creation, see the [workflow guide](workflows.md).
+
 ## Model setup
 
 Use `atlas login` or the desktop model picker. Pick a preset and an exact model ID supported by your account. The built-in list contains suggestions. You can enter any model ID, including IDs with slashes, or use `atlas models PROVIDER --refresh` if the service exposes a compatible models endpoint. Choose a streaming, tool-capable model. Image input and reasoning effort depend on the selected model.

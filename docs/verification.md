@@ -1,6 +1,28 @@
 # Verifying Atlas
 
-## Build and run checks
+## Version 0.4 checks
+
+The [native workflow](https://github.com/gh0st359/atlas/actions/runs/49143570618) builds [9e50a87](https://github.com/gh0st359/atlas/commit/9e50a8711e9c74365b107969e09162275f8b2a06). The 45 engine and CLI tests include mission scheduling, cancellation from another client, retaining completed stages on resume, advisory limits, staged verification, compiler operations, skill drafting, local conversation search, history conflicts and grouped restores. Desktop tests cover both the source application and packaged executable. Model-dependent tests here use a loopback service or a controlled adapter.
+
+### Multi-file rename exercise
+
+Run `node scripts/check-refactor.mjs` after installing dependencies. The script generates a disposable 74-file ESM project with 72 consumers including 24 aliased imports. Half the consumers use CRLF. The fixture deliberately reuses the target name in unrelated properties, function parameters, strings and comments. It checks every proposed change against expected text, runs the fixture before the rename, after apply and after undo, and compares the restored files byte for byte.
+
+| Measured on Linux with Node 24.22.3 | Result |
+| --- | --- |
+| Compiler-resolved locations | 121 |
+| Files changed | 73 of 74 |
+| New project diagnostics after rename | 0 |
+| Consumer output checks across three runs | 216 passed |
+| Restored contents | All 74 files byte-identical |
+
+This [recorded result](results/refactor-0.4.0.json) exercises a bounded compiler task and the transaction layer. It measures neither hosted inference quality nor comparative agent performance.
+
+### Desktop recording
+
+The [39-second walkthrough](mission-and-refactor.mp4) records the actual app on an isolated Linux test display. It uses a generated three-file project and no model endpoint. The recording script verifies the renamed import and its restoration on disk. For a new recording, build the UI and set both `DISPLAY` and `ATLAS_DEMO_DISPLAY` to an empty, dedicated X11 display of at least 1280 × 864. With FFmpeg installed, run `node scripts/demo.mjs release/mission.mp4 code`. Leave off `code` for the earlier local repair demo.
+
+## Earlier build and run checks
 
 The [Atlas 0.3.0 native build](https://github.com/gh0st359/atlas/actions/runs/49058484847) targets [955e0dd](https://github.com/gh0st359/atlas/commit/955e0dd). On each host it runs the engine and Electron tests, packages the application, repeats the desktop scenario against the unpacked executable and runs the portable CLI. Run `npm ci`, `npm test` and `npm run test:desktop` in a clean checkout to repeat the full suite.
 

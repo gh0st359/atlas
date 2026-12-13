@@ -23,24 +23,40 @@ fs.writeFileSync(
   path.join(state, "config.json"),
   JSON.stringify({ recent: [project], theme: "dark" }),
 );
+const intelligence = process.argv[3] === "code";
 const file = path.join(project, "src", "packing.cjs");
 const original =
   "function cartons(items, capacity = 12) {\n  return Math.floor(items / capacity);\n}\n\nmodule.exports = { cartons };\n";
-fs.writeFileSync(file, original);
-fs.writeFileSync(
-  path.join(project, "verify.cjs"),
-  [
-    'const { cartons }=require("./src/packing.cjs");',
-    "for(const [items,expected] of [[0,0],[1,1],[12,1],[13,2],[24,2],[25,3]]){",
-    " const actual=cartons(items);",
-    " if(actual!==expected){",
-    '   console.error("Expected "+expected+" carton for "+items+" item. Got "+actual+".");',
-    "   process.exit(1);",
-    " }",
-    "}",
-    'console.log("6 packing checks passed. Partial cartons round up.");',
-  ].join("\n"),
-);
+if (intelligence) {
+  fs.writeFileSync(
+    path.join(project, "src", "rates.ts"),
+    "export function calculateRate(hours: number) {\n  return hours * 42;\n}\n",
+  );
+  fs.writeFileSync(
+    path.join(project, "src", "billing.ts"),
+    'import { calculateRate } from "./rates";\n\nexport const subtotal = calculateRate(3);\n',
+  );
+  fs.writeFileSync(
+    path.join(project, "src", "forecast.ts"),
+    'import { calculateRate } from "./rates";\n\nexport const estimate = calculateRate(8);\n',
+  );
+} else {
+  fs.writeFileSync(file, original);
+  fs.writeFileSync(
+    path.join(project, "verify.cjs"),
+    [
+      'const { cartons }=require("./src/packing.cjs");',
+      "for(const [items,expected] of [[0,0],[1,1],[12,1],[13,2],[24,2],[25,3]]){",
+      " const actual=cartons(items);",
+      " if(actual!==expected){",
+      '   console.error("Expected "+expected+" carton for "+items+" item. Got "+actual+".");',
+      "   process.exit(1);",
+      " }",
+      "}",
+      'console.log("6 packing checks passed. Partial cartons round up.");',
+    ].join("\n"),
+  );
+}
 const app = await _electron.launch({
   executablePath: createRequire(import.meta.url)("electron"),
   args: ["desktop/main.js", "--no-sandbox", "--disable-gpu"],
@@ -49,7 +65,7 @@ const app = await _electron.launch({
 let recorder;
 try {
   const page = await app.firstWindow();
-  page.setDefaultTimeout(10000);
+  page.setDefaultTimeout(25000);
   await app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()[0].setBounds({
       x: 0,
@@ -133,38 +149,81 @@ try {
   );
   const exit = once(recorder, "exit");
   await delay(1700);
-  await click(button("Arena"));
-  await delay(500);
-  await click(button("Local repair"));
-  await delay(800);
-  const source = page.getByLabel("JavaScript source");
-  await click(source);
-  await source.pressSequentially("src/packing.cjs", { delay: 74 });
-  const verify = page.getByLabel("Verification command");
-  await click(verify);
-  await verify.pressSequentially("node verify.cjs", { delay: 67 });
-  await click(page.getByRole("checkbox", { name: /I trust/ }));
-  await delay(800);
-  await click(button("Find repair"));
-  await button("Apply patch").waitFor();
-  await delay(2200);
-  await click(page.getByRole("button", { name: /^Checks/ }));
-  await delay(2000);
-  await click(page.getByRole("button", { name: /^Changes/ }));
-  await delay(750);
-  await click(button("Apply patch"));
-  await delay(1000);
-  await click(button("Confirm apply"));
-  await page.getByText(/Applied Local repair/).waitFor();
-  assert.equal(
-    fs.readFileSync(file, "utf8"),
-    original.replace("floor", "ceil"),
-  );
-  await click(button("Toggle activity"));
-  await delay(2000);
-  await click(button("Undo last edit"));
-  await page.getByText("Undid edit to src/packing.cjs").waitFor();
-  assert.equal(fs.readFileSync(file, "utf8"), original);
+  if (intelligence) {
+    await click(button("Missions"));
+    await delay(700);
+    await click(button("Local diagnostics"));
+    const goal = page.getByLabel("Mission goal");
+    await click(goal);
+    await goal.pressSequentially(
+      "Trace calculateRate and check the project types",
+      { delay: 48 },
+    );
+    await delay(750);
+    await click(button("Start mission"));
+    await button("Open report").waitFor();
+    await delay(850);
+    await click(button("Open report"));
+    await page.getByText("Diagnostics", { exact: true }).first().waitFor();
+    await delay(2500);
+    await click(button("Code intelligence"));
+    await click(
+      page
+        .getByRole("button", { name: /^calculateRate in .*rates.ts$/ })
+        .first(),
+    );
+    const name = page.getByPlaceholder("New symbol name");
+    await name.waitFor();
+    await delay(1250);
+    await click(name);
+    await name.pressSequentially("hourlyRate", { delay: 108 });
+    await click(button("Preview rename"));
+    await button("Apply rename").waitFor();
+    await delay(3150);
+    await click(button("Apply rename"));
+    await page.getByText(/Updated 5 references/).waitFor();
+    const contents = () =>
+      fs.readFileSync(path.join(project, "src", "forecast.ts"), "utf8");
+    assert.match(contents(), /hourlyRate/);
+    await click(button("Toggle activity"));
+    await delay(1800);
+    await click(button("Undo last edit"));
+    await page.getByText(/Undid edit to .*ts/).waitFor();
+    assert.match(contents(), /calculateRate/);
+  } else {
+    await click(button("Arena"));
+    await delay(500);
+    await click(button("Local repair"));
+    await delay(800);
+    const source = page.getByLabel("JavaScript source");
+    await click(source);
+    await source.pressSequentially("src/packing.cjs", { delay: 74 });
+    const verify = page.getByLabel("Verification command");
+    await click(verify);
+    await verify.pressSequentially("node verify.cjs", { delay: 67 });
+    await click(page.getByRole("checkbox", { name: /I trust/ }));
+    await delay(800);
+    await click(button("Find repair"));
+    await button("Apply patch").waitFor();
+    await delay(2200);
+    await click(page.getByRole("button", { name: /^Checks/ }));
+    await delay(2000);
+    await click(page.getByRole("button", { name: /^Changes/ }));
+    await delay(750);
+    await click(button("Apply patch"));
+    await delay(1000);
+    await click(button("Confirm apply"));
+    await page.getByText(/Applied Local repair/).waitFor();
+    assert.equal(
+      fs.readFileSync(file, "utf8"),
+      original.replace("floor", "ceil"),
+    );
+    await click(button("Toggle activity"));
+    await delay(2000);
+    await click(button("Undo last edit"));
+    await page.getByText("Undid edit to src/packing.cjs").waitFor();
+    assert.equal(fs.readFileSync(file, "utf8"), original);
+  }
   await delay(2100);
   recorder.stdin.end("q\n");
   const [code] = await exit;

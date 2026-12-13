@@ -4,7 +4,7 @@ A local-first coding agent for macOS, Windows and Linux. Give several models the
 
 ![Atlas desktop with workspace picker, task composer and quick starts](docs/atlas.png)
 
-[Watch the 30-second desktop demo](docs/local-repair.mp4) · [Review the test results](docs/verification.md#recorded-regression-results)
+[Watch a mission and refactor](docs/mission-and-refactor.mp4) · [See local repair](docs/local-repair.mp4) · [Workflow guide](docs/workflows.md) · [Test results](docs/verification.md)
 
 ## Install
 
@@ -34,6 +34,22 @@ atlas -c "Add coverage for the edge cases you found. Run the relevant tests."
 | Edit | Allowed | Automatic | Ask each time |
 
 **Use a trusted folder.** Atlas sends prompts, project instructions, selected files, tool results and relevant session history to your selected model. A local provider can keep inference on your computer. Review the endpoint before you switch models in an existing session.
+
+## Missions and code intelligence
+
+Trace a behavior, check related tests and have a second model challenge the findings. Open **Missions** or run the same workflow from your terminal. A mission can work in the background while you chat. The implementation workflow stages a patch in Arena for separate review and testing.
+
+```sh
+atlas mission run "Trace the retry logic and identify missing tests" --workflow investigate
+atlas mission queue "Review the pricing change" --workflow review --after 10m
+atlas mission worker
+```
+
+For an offline first task, open a JS or TS project and run `atlas mission run "Trace invoice totals" --workflow health`. Then use **Code intelligence** to inspect a symbol, navigate its references or preview a rename. Atlas checks for new compiler diagnostics and groups the resulting edits for undo.
+
+![Atlas previewing a compiler-backed rename across two files](docs/rename.png)
+
+The [workflow guide](docs/workflows.md) covers multi-model stages, schedules, recovery, patch verification, branching, and turning a conversation into a skill. Start with [a customizable review workflow](examples/review.json).
 
 ## Arena
 
@@ -75,6 +91,14 @@ In a larger file, use `--line 42` to focus on one line or `--trials 20` to try m
 | Change permissions | `/mode plan` | Agent menu |
 | Include a file | `/attach src/agent.js` | + in the composer |
 | Resume a session | `/resume` or `atlas -c` | Sidebar or Search |
+| Search conversation text | `/recall phrase` | Ctrl/⌘ K |
+| Branch before a turn | `/timeline` then `/fork 3` | Session options → Timeline |
+| Restore tracked files | `/rewind 3` | Timeline → Restore & branch |
+| Create a personal skill | `/learn name` | Session options → Create skill |
+| Use a skill | `/skill name task` | Search → Use skill |
+| Run a workflow | `/mission run task` | Missions |
+| Inspect a symbol | `/code inspect file.ts:1:17` | Code intelligence |
+| Verify a staged patch | `atlas arena verify ID 1 --check "node verify.cjs"` | Arena → Verify staged patch |
 | Branch a conversation | `/fork` | Session menu → Fork |
 | Review or undo | `/changes`, `/undo` | Activity |
 | Keep a project convention | `/memory Use npm test` | Settings → Workspace memory |
@@ -103,7 +127,7 @@ Atlas accepts stdin, repeated `--file` flags and `-C path`. Without a terminal, 
 
 ## Configure and extend
 
-See [Models, tools and storage](docs/configuration.md) for private endpoints, model extensions, MCP, skills, data handling and limits. Atlas owns its agent loop, protocol adapters, permission handling and interfaces. It uses third-party infrastructure including Electron, React, the MCP SDK and AWS SDK.
+See [Models, tools and storage](docs/configuration.md) for private endpoints, model extensions, MCP, skills, data handling and limits. Atlas owns its agent loop, protocol adapters, permission handling and interfaces. It uses third-party infrastructure including Electron, React, TypeScript, the MCP SDK and AWS SDK.
 
 ## Development
 
