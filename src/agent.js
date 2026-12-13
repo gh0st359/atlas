@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { memory, fresh, persist, exclusive } from "./store.js";
 import { attachments, read, clip } from "./files.js";
 import { projectIndex } from "./index.js";
@@ -109,7 +110,7 @@ export function context(session, limit = 90000) {
   // Never orphan a tool response. Keep the first goal and a compact activity ledger.
   const groups = [];
   for (const msg of session.messages) {
-    const { role, text, extra, ...other } = msg;
+    const { role, text, extra, turn, steering, ...other } = msg;
     const m =
       role === "notice"
         ? { role: "user", text: "[Session event] " + text }
@@ -203,7 +204,8 @@ async function loop(ctx) {
       if (!reply.calls.length) {
         const notes = pending();
         if (!notes.length) return reply.text;
-        for (const text of notes) record({ role: "user", text });
+        for (const text of notes)
+          record({ role: "user", text, steering: true });
         continue;
       }
       let interrupt = [];
@@ -247,7 +249,7 @@ async function loop(ctx) {
         return "Repeated edit failure. Check the actual changes.";
       lastEditError = failedEdit;
       for (const text of [...interrupt, ...pending()])
-        record({ role: "user", text });
+        record({ role: "user", text, steering: true });
     }
     if (ctx.checked)
       return "Request limit reached. Review the verification result and patch.";
@@ -285,6 +287,7 @@ export async function run(
   const provider = lookup(model);
   const input = {
     role: "user",
+    turn: randomUUID(),
     text: prompt,
     files,
     ...attachments(session.root, files),

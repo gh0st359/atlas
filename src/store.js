@@ -65,7 +65,7 @@ export const hash = (text) => createHash("sha256").update(text).digest("hex");
 function directory(root) {
   return path.join(home, "sessions", hash(root));
 }
-function filename(root, id) {
+export function filename(root, id) {
   if (!/^[a-f0-9-]{36}$/.test(id)) throw Error("Invalid session");
   return path.join(directory(root), id + ".json");
 }
@@ -127,6 +127,7 @@ export function fork(session) {
     id: randomUUID(),
     revision: 0,
     title: "Fork · " + session.title,
+    parent: { id: session.id },
     changes: [],
   };
   persist(copy);

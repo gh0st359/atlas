@@ -34,6 +34,7 @@ import {
   efforts,
   visible,
 } from "../src/agent.js";
+import { timeline, branch, previewRestore, recall } from "../src/timeline.js";
 import { undo, walk } from "../src/files.js";
 import { projectIndex } from "../src/index.js";
 import {
@@ -85,6 +86,9 @@ const help =
   "  atlas code inspect f.ts:1:5 Find type, definition and references\n" +
   "  atlas code rename f.ts:1:5 newName    Preview a rename or add --apply\n" +
   '  atlas locate "concept"      Find relevant files and symbols offline\n' +
+  "  atlas recall phrase         Search the workspace conversation history\n" +
+  "  atlas timeline [N] -r id    List turns or preview a rewind before N\n" +
+  "                              --branch for chat only, --apply to restore files too\n" +
   "  atlas sessions              List saved conversations\n" +
   "  atlas logout <provider>     Remove stored credentials / custom endpoint\n\n" +
   "  -m, --model provider/id     Override the model\n" +
@@ -104,7 +108,10 @@ const help =
 const commands = {
   "/new": "Start fresh",
   "/resume": "Switch sessions",
-  "/fork": "Branch this conversation",
+  "/fork": "Branch here or before turn N",
+  "/timeline": "List turns and tracked file edits",
+  "/rewind": "Review and restore edits before turn N in a new branch",
+  "/recall": "Search conversation history in this workspace",
   "/model": "Switch models",
   "/login": "Connect a provider",
   "/code": "Inspect JS/TS · symbols, inspect, diagnostics, rename",
@@ -253,6 +260,7 @@ async function main() {
       check: { type: "string" },
       salvage: { type: "boolean" },
       apply: { type: "boolean" },
+      branch: { type: "boolean" },
       ...Object.fromEntries(
         ["after", "every", "runs", "flow", "workflow"].map((k) => [
           k,
@@ -360,6 +368,81 @@ async function main() {
     }
     return say(
       o.json ? JSON.stringify(allModels(arg)) : allModels(arg).join("\n"),
+    );
+  }
+  function searchHistory(query, json = false) {
+    const result = recall(root, query);
+    if (json) return say(JSON.stringify(result));
+    for (const item of result.matches)
+      say(
+        blue(item.id.slice(0, 8)) +
+          "  " +
+          clean(item.title) +
+          dim("  ·  turn " + item.number + "  ·  " + item.role) +
+          "\n          " +
+          clean(item.excerpt),
+      );
+    say(
+      dim(
+        result.matches.length +
+          " matches  ·  searched " +
+          result.scanned +
+          " of " +
+          result.total +
+          " sessions",
+      ),
+    );
+  }
+  if (cmd === "recall") return searchHistory(a.slice(1).join(" "), o.json);
+  function showTimeline(s, json = false) {
+    const list = timeline(s);
+    if (json) return say(JSON.stringify(list));
+    for (const item of list)
+      say(
+        blue(String(item.number).padStart(3)) +
+          "  " +
+          clean(item.prompt) +
+          (item.edits ? dim("  ·  " + item.edits + " edits") : ""),
+      );
+    if (!list.length) say("This session has no turns.");
+  }
+  function showRestore(plan) {
+    for (const f of plan.files)
+      say(strong(clean(f.operation + " " + f.name)) + "\n" + patch(f.patch));
+    say(
+      dim(
+        "Only tracked Atlas edits are reversed. Shell commands and external actions are unchanged.",
+      ),
+    );
+  }
+  if (cmd === "timeline") {
+    if (
+      !(o.resume || o.continue) ||
+      a.length > 2 ||
+      (o.apply && o.branch) ||
+      (!arg && (o.apply || o.branch))
+    )
+      throw Error("Usage: atlas timeline [N] -r ID [--branch | --apply]");
+    const source = resume(o.resume || sessions(root)[0]?.id || "");
+    if (!arg) return showTimeline(source, o.json);
+    const number = Number(arg),
+      plan = o.branch ? null : previewRestore(source, number);
+    if (plan && !o.json) showRestore(plan);
+    if (!o.branch && !o.apply)
+      return o.json
+        ? say(JSON.stringify(plan))
+        : say(
+            "Add --apply to restore in a new branch or --branch for chat only.",
+          );
+    const child = await branch(source, number, !!o.apply, plan?.stamp);
+    return say(
+      o.json
+        ? JSON.stringify({
+            id: child.id,
+            parent: child.parent,
+            files: plan?.files.map((f) => f.name) || [],
+          })
+        : "Continue with atlas -r " + child.id,
     );
   }
   if (cmd === "sessions")
@@ -605,8 +688,23 @@ async function main() {
           model = session.model || model;
           await history(session);
         }
+      } else if (name === "/timeline") showTimeline(session);
+      else if (name === "/recall") searchHistory(arg);
+      else if (name === "/rewind") {
+        const plan = previewRestore(session, Number(arg));
+        showRestore(plan);
+        if (
+          (
+            await ask("Restore these files in a new branch? [y/N] ")
+          ).toLowerCase() === "y"
+        ) {
+          session = await branch(session, plan.number, true, plan.stamp);
+          files = [];
+          say("Restored · " + session.id + " · /undo to reverse");
+        }
       } else if (name === "/fork") {
-        session = fork(session);
+        session = arg ? await branch(session, Number(arg)) : fork(session);
+        files = [];
         say("Forked · " + session.id);
       } else if (name === "/history") await history(session);
       else if (name === "/attach") {

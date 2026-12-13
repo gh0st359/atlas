@@ -193,7 +193,13 @@ export async function change(session, args, permit, signal) {
   });
   signal.throwIfAborted();
   replace(session.root, name, before, after);
-  session.changes.push({ name, before, afterHash: hash(after), patch });
+  session.changes.push({
+    turn: session.messages.findLast((m) => m.turn)?.turn,
+    name,
+    before,
+    afterHash: hash(after),
+    patch,
+  });
   return "Saved " + name;
 }
 export async function approvedSet(session, entries, title, permit, signal) {
@@ -259,7 +265,10 @@ export function commitSet(session, entries, saveSession = false) {
     batch,
     name,
     before,
-    afterHash: hash(after),
+    turn: saveSession
+      ? undefined
+      : session.messages.findLast((m) => m.turn)?.turn,
+    afterHash: after === null ? null : hash(after),
     patch,
   }));
   const next = { ...session, changes: [...session.changes, ...updates] };
@@ -280,7 +289,7 @@ export async function undo(session) {
       : [last];
     const entries = group.map((item) => {
       const current = read(session.root, item.name, true);
-      if (current === null || hash(current) !== item.afterHash)
+      if ((current === null ? null : hash(current)) !== item.afterHash)
         throw Error(
           "File changed since this edit. Undo cancelled: " + item.name,
         );
