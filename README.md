@@ -49,6 +49,20 @@ Open **Arena → History** on desktop, or run `atlas arena list`, `atlas arena s
 
 **Checks execute generated code with your account permissions.** Use trusted projects and commands. Temporary copies isolate ordinary file edits. Commands can access the rest of your computer. See [Arena limits and permissions](docs/configuration.md#arena).
 
+## Local repair
+
+Have a failing JavaScript test? Try a small fix without configuring a model. Run from a trusted project with a self-contained check.
+
+```sh
+atlas repair src/inventory.js --check "node verify.cjs"
+```
+
+Atlas parses the source, tests changes to individual operators and methods, then repeats the original failure and the passing result. Review the first confirmed patch in **Arena → History** or with `atlas arena show ID`. The test command runs under your account. No model requests are made in local repair mode.
+
+In a larger file, use `--line 42` to focus on one line or `--trials 20` to try more candidates. To race the local search against your selected model, add `--repair-file src/inventory.js` to a checked `atlas arena` task. Model candidates will receive the task and project context.
+
+![Atlas dark theme with JavaScript source picker and test command](docs/local-repair.png)
+
 ## Controls
 
 | Task | CLI | Desktop |
@@ -63,6 +77,7 @@ Open **Arena → History** on desktop, or run `atlas arena list`, `atlas arena s
 | Review or undo | `/changes`, `/undo` | Activity |
 | Keep a project convention | `/memory Use npm test` | Settings → Workspace memory |
 | Steer an active task | Type an instruction and press Enter | Send a follow-up |
+| Try a local JavaScript fix | `atlas repair file.js --check "node check.cjs"` | Arena → Local repair |
 | Compare patches | `atlas arena "task"` | Arena |
 | Stop a run | Ctrl C | Esc or Stop |
 | Multiline input | End a line with a backslash | Shift Enter |
