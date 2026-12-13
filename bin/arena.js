@@ -56,7 +56,8 @@ export async function arenaCLI(
       if (lane.error) print("     " + lane.error);
       if (full) {
         if (lane.answer) print("\n" + lane.answer);
-        for (const check of lane.checks) print("\n" + check.output);
+        for (const check of lane.checks)
+          print("\n" + (check.label ? check.label + "\n" : "") + check.output);
         for (const edit of lane.edits) say(patch(edit.patch));
       }
     }
@@ -101,6 +102,14 @@ export async function arenaCLI(
       'Usage: atlas arena "task" [-m provider/model ...] [--check "npm test"] [--repairs 1]',
     );
   const models = o.model || [catalog().selected, catalog().selected];
+  const repair = o["repair-file"]
+    ? {
+        file: o["repair-file"],
+        trials: Number(o.trials ?? 12),
+        line: o.line == null ? undefined : Number(o.line),
+      }
+    : undefined;
+  if (repair && !o.check?.trim()) throw Error("Local repair requires --check");
   if (o.check && !o["trust-check"]) {
     if (!ask)
       throw Error(
@@ -110,6 +119,12 @@ export async function arenaCLI(
       "Run this command on the baseline and generated code with your account permissions?\n" +
         o.check,
     );
+    if (repair)
+      print(
+        "Local repair can run up to " +
+          repair.trials +
+          " trials plus baseline and repeat checks.",
+      );
     if (!/^y(es)?$/i.test(await ask("Allow checks and retries? [y/N] ")))
       return;
   }
@@ -119,8 +134,8 @@ export async function arenaCLI(
         strong("Arena") +
         dim(
           "   " +
-            models.length +
-            " candidates   ·   original files stay untouched",
+            (models.length + (repair ? 1 : 0)) +
+            " candidates   ·   review before applying",
         ),
     );
   const states = new Map();
@@ -131,6 +146,10 @@ export async function arenaCLI(
     if (e.type === "lane") {
       const l = e.lane,
         last = l.actions.at(-1);
+      if (l.local && l.status === "checking") {
+        print("  " + l.number + "  " + last.detail);
+        return;
+      }
       if (
         l.status === "thinking" ||
         (states.get(l.number) === l.status && l.status !== "working")
@@ -149,6 +168,7 @@ export async function arenaCLI(
   const data = await compete(root, {
     prompt: argv.join(" "),
     models,
+    repair,
     check: o.check,
     salvage: o.salvage,
     steps: Number(o.steps ?? 20),

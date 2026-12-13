@@ -46,6 +46,7 @@ const { values: options } = parseArgs({
     "trust-check": { type: "boolean" },
     "fixtures-only": { type: "boolean" },
     task: { type: "string" },
+    local: { type: "boolean" },
   },
 });
 const dry = options["fixtures-only"];
@@ -53,7 +54,11 @@ if (!dry && !options["trust-check"])
   throw Error(
     "Use --fixtures-only to test the suite, or --trust-check to permit executing generated code with your account permissions.",
   );
-const models = options.model ?? Array(2).fill(catalog().selected);
+if (options.local && options.model)
+  throw Error("Choose --local or one or more -m models.");
+const models = options.local
+  ? []
+  : (options.model ?? Array(2).fill(catalog().selected));
 const selected = tasks.filter((t) => !options.task || t.id === options.task);
 if (!selected.length) throw Error("Choose shipping, config or leaderboard");
 const summary = [];
@@ -104,6 +109,7 @@ for (const task of selected) {
         task.file +
         " first, then use the edit tool. Preserve the module exports.",
       models,
+      repair: options.local ? { file: task.file } : undefined,
       steps: 6,
       repairs: 1,
       salvage: true,

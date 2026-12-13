@@ -11,6 +11,7 @@ import { applySet, change, read, walk, resolveFile, clip } from "./files.js";
 import { home, load, save, memory, fresh, hash } from "./store.js";
 import { shell } from "./tools.js";
 import { subsets } from "./subsets.js";
+import { findRepair, validateRepair } from "./repair.js";
 import { lookup } from "./models.js";
 
 export const strategies = [
@@ -134,6 +135,12 @@ function capture(session) {
   return edits;
 }
 
+function namedInput(check, file) {
+  const normal = (value) =>
+    path.normalize(value.replaceAll("\\", "/")).toLowerCase();
+  return check.split(/[\s'"]+/).some((token) => normal(token) === normal(file));
+}
+
 async function checkCopy(base, dir, check, signal, edits) {
   const started = Date.now();
   await fs.promises.cp(base, dir, {
@@ -231,7 +238,8 @@ export async function compete(
   root,
   {
     prompt,
-    models,
+    models = [],
+    repair,
     check = "",
     salvage = false,
     repairs = 1,
@@ -243,8 +251,23 @@ export async function compete(
   },
 ) {
   if (!prompt?.trim()) throw Error("Describe a task");
-  if (!Array.isArray(models) || !models.length || models.length > 4)
-    throw Error("Select one to four models");
+  if (
+    !Array.isArray(models) ||
+    (!models.length && !repair) ||
+    models.length + (repair ? 1 : 0) > 4
+  )
+    throw Error("Select one to four candidates");
+  if (repair) {
+    validateRepair(repair, check);
+    const absolute = resolveFile(root, repair.file);
+    repair = {
+      ...repair,
+      file: path.relative(root, absolute).split(path.sep).join("/"),
+    };
+    validateRepair(repair, check);
+    if (namedInput(check, repair.file))
+      throw Error("Choose a file separate from the verification command.");
+  }
   for (const model of models) lookup(model);
   if (
     !Number.isInteger(steps) ||
@@ -271,18 +294,22 @@ export async function compete(
     repairs,
     steps,
     tokens,
-    lanes: models.map((model, i) => ({
-      number: i + 1,
-      model,
-      strategy: strategies[i][0],
-      status: "queued",
-      edits: [],
-      checks: [],
-      actions: [],
-      tokens: 0,
-      requests: 0,
-      elapsed: 0,
-    })),
+    repair,
+    lanes: [...models, ...(repair ? ["JavaScript · local"] : [])].map(
+      (model, i) => ({
+        number: i + 1,
+        model,
+        local: i === models.length,
+        strategy: i === models.length ? "Local repair" : strategies[i][0],
+        status: "queued",
+        edits: [],
+        checks: [],
+        actions: [],
+        tokens: 0,
+        requests: 0,
+        elapsed: 0,
+      }),
+    ),
   };
   const area = fs.realpathSync(
     fs.mkdtempSync(path.join(os.tmpdir(), "atlas-arena-")),
@@ -299,6 +326,7 @@ export async function compete(
     fs.mkdirSync(base);
     emit({ type: "arena", stage: "snapshot", run: view(data) });
     data.snapshot = await snapshot(root, base, signal);
+    if (repair) read(base, repair.file);
     const notes = memory(root);
     if (check) {
       emit({ type: "arena", stage: "baseline", run: view(data) });
@@ -350,6 +378,29 @@ export async function compete(
         }
         try {
           update("starting");
+          if (lane.local) {
+            const localSignal = AbortSignal.any([
+              signal,
+              AbortSignal.timeout(180000),
+            ]);
+            await findRepair({
+              original: read(base, repair.file),
+              options: repair,
+              baseline: data.baseline,
+              lane,
+              update,
+              signal: localSignal,
+              execute: (edits) =>
+                checkCopy(
+                  base,
+                  path.join(area, "test" + i),
+                  check,
+                  localSignal,
+                  edits,
+                ),
+            });
+            return;
+          }
           await fs.promises.cp(base, dir, {
             recursive: true,
             mode: fs.constants.COPYFILE_FICLONE,
@@ -415,15 +466,7 @@ export async function compete(
               update("ready");
               break;
             }
-            if (
-              lane.edits.some((e) =>
-                check
-                  .split(/[\s'"]+/)
-                  .some(
-                    (token) => path.normalize(token) === path.normalize(e.name),
-                  ),
-              )
-            )
+            if (lane.edits.some((e) => namedInput(check, e.name)))
               throw Error(
                 "A candidate modified the verification command or a named input. Review the patch manually.",
               );
@@ -478,8 +521,9 @@ export async function compete(
         } catch (e) {
           lane.error = signal.aborted ? "Stopped" : String(e.message);
           update(signal.aborted ? "stopped" : "error");
+        } finally {
+          store(data);
         }
-        store(data);
       }),
     );
     data.finished = Date.now();
@@ -505,7 +549,7 @@ export async function applyCandidate(root, id, number) {
       );
     const session = fresh(root);
     session.title = "Arena · " + data.prompt.slice(0, 60);
-    session.model = lane.model;
+    if (!lane.local) session.model = lane.model;
     session.workerTokens = data.lanes.reduce((n, l) => n + l.tokens, 0);
     const evidence = data.check
       ? "Passed " + data.check
@@ -514,7 +558,7 @@ export async function applyCandidate(root, id, number) {
       { role: "user", text: data.prompt },
       {
         role: "assistant",
-        model: lane.model,
+        model: lane.local ? undefined : lane.model,
         text: lane.answer || "Applied candidate.",
       },
       {

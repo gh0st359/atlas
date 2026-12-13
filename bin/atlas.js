@@ -61,6 +61,9 @@ const help =
   "  atlas secure                Migrate existing plaintext API keys\n" +
   "  atlas login [provider]      Connect a provider or custom endpoint\n" +
   "  atlas models [provider]     List model IDs (--refresh to discover)\n" +
+  "  atlas repair file.js        Test local JS repairs (--check required)\n" +
+  "      --line N --trials N     Focus on one line or limit trials (1–32)\n" +
+  "      --repair-file path      Add a local repair candidate to Arena\n" +
   '  atlas arena "task"          Compare independent patches (-m repeatable)\n' +
   "  atlas arena list            Show saved runs. Use show ID or apply ID N\n" +
   '  atlas locate "concept"      Find relevant files and symbols offline\n' +
@@ -229,6 +232,9 @@ async function main() {
       model: { type: "string", short: "m", multiple: true },
       check: { type: "string" },
       salvage: { type: "boolean" },
+      line: { type: "string" },
+      trials: { type: "string" },
+      "repair-file": { type: "string" },
       repairs: { type: "string" },
       tokens: { type: "string" },
       "trust-check": { type: "boolean" },
@@ -243,7 +249,7 @@ async function main() {
     },
   });
   if (o.help) return say(help);
-  if (o.version) return say("atlas 0.2.0");
+  if (o.version) return say("atlas 0.3.0");
   root = workspace(o.cwd || process.cwd());
   const [cmd, arg] = a;
   const index = projectIndex(root);
@@ -296,6 +302,13 @@ async function main() {
     );
   if (cmd === "logout" && arg) return disconnect(arg);
   if (tty && !o.json) terminal();
+  if (cmd === "repair") {
+    if (a.length !== 2 || o.model || o["repair-file"])
+      throw Error(
+        'Usage: atlas repair file.js --check "node --test" [--line N] [--trials N]',
+      );
+    return arena(["Repair " + arg], { ...o, model: [], "repair-file": arg });
+  }
   if (cmd === "arena") return arena(a.slice(1), o);
   if (cmd === "login") return login(arg);
   let session = o.resume
