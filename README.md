@@ -1,6 +1,6 @@
 # Atlas
 
-A local-first coding agent for macOS, Windows and Linux. Start in a terminal, review an edit on desktop, then pick up the same conversation in either interface.
+A local-first coding agent for macOS, Windows and Linux. Give several models the same bug. Run your tests against their patches, inspect the differences and keep the one you trust. Start in the terminal and pick up the same work on desktop.
 
 ![Atlas desktop with workspace picker, task composer and quick starts](docs/atlas.png)
 
@@ -14,7 +14,9 @@ npm install --global git+https://github.com/gh0st359/atlas.git
 
 Open a project folder and run **`atlas`**. If no model is selected, type `/login` or just enter your first task. Run the same install command again to update. Remove with `npm uninstall -g @gh0st359/atlas`. Your local sessions stay in your home folder.
 
-For desktop, download the appropriate package from the [private desktop builds](https://github.com/gh0st359/atlas/actions/workflows/desktop.yml). Open the folder you want Atlas to work in, click **Select model**, then try **Explore codebase**. The app includes its runtime. Development packages lack publisher signing and notarization. If your OS policy requires signed applications, use a trusted development checkout or your organization's signing process.
+**Portable CLI** · Download an Atlas-CLI archive from the [private builds](https://github.com/gh0st359/atlas/actions/workflows/desktop.yml). Extract the entire archive and add the extracted Atlas directory to your PATH. Run `atlas` in any project. The archive includes Node, so the CLI can run offline with a local model server.
+
+**Desktop** · Download the appropriate package from the [private builds](https://github.com/gh0st359/atlas/actions/workflows/desktop.yml). Open the folder you want Atlas to work in, click **Select model**, then try **Explore codebase**. The app includes its runtime. Development packages lack publisher signing and notarization. If your OS policy requires signed applications, use a trusted development checkout or your organization's signing process.
 
 ## First task
 
@@ -31,6 +33,22 @@ atlas -c "Add coverage for the edge cases you found. Run the relevant tests."
 
 **Use a trusted folder.** Atlas sends prompts, project instructions, selected files, tool results and relevant session history to your selected model. A local provider can keep inference on your computer. Review the endpoint before you switch models in an existing session.
 
+## Arena
+
+Use Arena for changes with a clear acceptance test. In a project with a self-contained test script, try this command.
+
+```sh
+atlas arena "Fix the boundary case in pricing.cjs" --check "node check.cjs" --salvage
+```
+
+Atlas runs the check on the original snapshot, then asks two agents to work on separate copies. Add up to four `-m provider/model` flags to choose the competitors. Each gets a different strategy. Failed checks feed back into the next attempt. With `--salvage`, Atlas can also test smaller versions of a failing patch without another model request.
+
+Open **Arena → History** on desktop, or run `atlas arena list`, `atlas arena show ID` and `atlas arena apply ID NUMBER`. Review the patch and check output before applying. The chosen change set becomes a session with one-step undo. [See the actual local model trial](docs/verification.md#arena-with-local-inference) shown below.
+
+![A local Qwen run with one passing and one failing candidate, showing the verified patch](docs/arena.png)
+
+**Checks execute generated code with your account permissions.** Use trusted projects and commands. Temporary copies isolate ordinary file edits. Commands can access the rest of your computer. See [Arena limits and permissions](docs/configuration.md#arena).
+
 ## Controls
 
 | Task | CLI | Desktop |
@@ -44,6 +62,8 @@ atlas -c "Add coverage for the edge cases you found. Run the relevant tests."
 | Branch a conversation | `/fork` | Session menu → Fork |
 | Review or undo | `/changes`, `/undo` | Activity |
 | Keep a project convention | `/memory Use npm test` | Settings → Workspace memory |
+| Steer an active task | Type an instruction and press Enter | Send a follow-up |
+| Compare patches | `atlas arena "task"` | Arena |
 | Stop a run | Ctrl C | Esc or Stop |
 | Multiline input | End a line with a backslash | Shift Enter |
 
@@ -53,10 +73,11 @@ A fork keeps the conversation and starts a new undo history. Undo checks the fil
 
 ```sh
 atlas --help
+atlas locate "verify model credentials"
 atlas models
 atlas models ollama --refresh
 atlas -m ollama/qwen3-coder:latest --mode plan -f README.md "Explain this project"
-atlas --json --mode plan --steps 8 "Identify missing tests" > events.jsonl
+atlas --json --mode plan --steps 8 --tokens 24000 "Identify missing tests" > events.jsonl
 atlas sessions
 atlas --resume 1234abcd "Continue"
 ```
@@ -75,10 +96,11 @@ npm test
 npm run desktop
 npm run test:desktop
 npm run package
+npm run package:cli
 ```
 
 The CLI entry point is `bin/atlas.js`. The shared engine is in `src/`. The Electron main process owns tool execution and secrets, with an isolated renderer and a narrow IPC bridge. The integration tests use a loopback HTTP fixture, a stdio MCP server and temporary workspaces. No paid API account is required. The desktop test needs a display and uses a test-only Chromium sandbox flag. On headless Linux with Xvfb, run `xvfb-run -a npm run test:desktop`.
 
-Packaging builds for the host in `release/`. The manual [desktop workflow](.github/workflows/desktop.yml) builds on native runners, including both Intel and Apple Silicon Mac targets. It uploads private artifacts without publishing to npm or creating a public release.
+Packaging builds for the host in `release/`. The manual [desktop workflow](.github/workflows/desktop.yml) builds on native runners, including both Intel and Apple Silicon Mac targets. It exercises the unpacked application, checks the portable CLI and uploads private artifacts. The separate archive workflow can collect a successful build into an unpublished private draft with SHA-256 checksums.
 
 **Proprietary and confidential.** See [LICENSE](LICENSE). Third-party components retain their own licenses. Desktop builds include third-party notices.
