@@ -55,7 +55,7 @@ const app = await _electron.launch({
 });
 try {
   const page = await app.firstWindow({ timeout: 10000 });
-  page.setDefaultTimeout(12000);
+  page.setDefaultTimeout(25000);
   page.on("pageerror", (e) => console.error(e));
   page.on("console", (e) => {
     if (e.type() === "error") console.log(e.text());
@@ -196,6 +196,26 @@ try {
     /calculateRate/,
   );
   await button("Close activity").click();
+  await button("Missions").click();
+  await button("Local diagnostics").click();
+  await page
+    .getByLabel("Mission goal")
+    .fill("Trace calculateRate and check workspace types");
+  await shot("newmission");
+  await button("Start mission").click();
+  await button("Open report").waitFor({ timeout: 30000 });
+  await page.locator(".missionStage summary").first().click();
+  await shot("mission");
+  await button("Open report").click();
+  await page.getByText("Diagnostics", { exact: true }).first().waitFor();
+  await button("Missions").click();
+  await button("Local diagnostics").click();
+  await page.getByLabel("Mission goal").fill("Later check");
+  await button("Schedule").click();
+  await page.getByLabel("Start in minutes").fill("60");
+  await button("Schedule mission").click();
+  await button("Stop").click();
+  await button("Resume").waitFor();
   console.log(
     "Desktop model setup, streaming tool approval, persisted edit, undo and shortcuts passed.",
   );

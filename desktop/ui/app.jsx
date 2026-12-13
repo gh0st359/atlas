@@ -39,7 +39,9 @@ import {
   Zap,
   Layers,
   CodeXml,
+  Workflow,
 } from "lucide-react";
+import { Missions } from "./missions";
 import { Code } from "./code";
 import { Arena } from "./arena";
 import { Logo, Terrain } from "./art";
@@ -192,8 +194,15 @@ function App() {
     [status, update] = useState(""),
     [tool, log] = useState(""),
     [output, print] = useState("");
-  const [arena, goArena] = useState(false),
+  const [view, changeView] = useState(""),
     [queued, queue] = useState(0);
+  const [live, setLive] = useState(""),
+    [runId, setRunId] = useState();
+  function navigate(next, id) {
+    warn("");
+    changeView(next);
+    setRunId(id);
+  }
   const input = useRef();
   const [dark, isDark] = useState(
     () => matchMedia("(prefers-color-scheme: dark)").matches,
@@ -222,7 +231,7 @@ function App() {
             "code-apply",
           ].includes(op)
         ) {
-          if (op !== "workspace") goArena(false);
+          if (op !== "workspace") navigate("");
           attach([]);
           if (op !== "workspace") type("");
           push([]);
@@ -245,6 +254,12 @@ function App() {
   useEffect(() => {
     act("state");
     return api.subscribe((e) => {
+      if (e.type === "mission") setLive(e.status === "running" ? e.root : "");
+      if (e.type === "mission-finished")
+        set((prev) =>
+          prev?.root === e.root ? { ...prev, sessions: e.sessions } : prev,
+        );
+      if (e.type === "mission-error") warn(e.text);
       if (e.type === "status") {
         update(e.text);
         log("");
@@ -275,13 +290,13 @@ function App() {
         if (panel) show("");
         else if (menu) pop("");
         else if (busy) act("stop");
-        else if (arena) goArena(false);
+        else if (view) navigate("");
         else inspect(false);
       }
       if ((e.metaKey || e.ctrlKey) && !busy && !panel) {
         const action = {
           k: () => show("Search"),
-          ...(e.shiftKey ? { a: () => goArena(true) } : {}),
+          ...(e.shiftKey ? { a: () => navigate("arena") } : {}),
           n: fresh,
           b: () => toggle((x) => !x),
           ",": () => show("Settings"),
@@ -352,12 +367,17 @@ function App() {
     focus();
   }
   const commands = [
-    { icon: CodeXml, name: "Code intelligence", action: () => goArena("code") },
+    { icon: Workflow, name: "Missions", action: () => navigate("missions") },
+    {
+      icon: CodeXml,
+      name: "Code intelligence",
+      action: () => navigate("code"),
+    },
     {
       icon: Layers,
       name: "Arena",
       detail: key + " Shift A",
-      action: () => goArena(true),
+      action: () => navigate("arena"),
     },
     { icon: SquarePen, name: "New session", detail: key + " N", action: fresh },
     {
@@ -430,18 +450,30 @@ function App() {
               New session<kbd>{key} N</kbd>
             </button>
             <button
+              disabled={busy}
+              className={view === "missions" ? "on" : ""}
+              onClick={() => navigate("missions")}
+              aria-label="Missions"
+            >
+              <Workflow />
+              Missions
+              {live && d.root === live && (
+                <LoaderCircle className="spin" size={14} />
+              )}
+            </button>
+            <button
               aria-label="Arena"
               disabled={busy}
-              className={arena === true ? "on" : ""}
-              onClick={() => goArena(true)}
+              className={view === "arena" ? "on" : ""}
+              onClick={() => navigate("arena")}
             >
               <Layers />
               Arena
             </button>
             <button
               disabled={busy}
-              className={arena === "code" ? "on" : ""}
-              onClick={() => goArena("code")}
+              className={view === "code" ? "on" : ""}
+              onClick={() => navigate("code")}
             >
               <CodeXml />
               Code intelligence
@@ -458,7 +490,7 @@ function App() {
                 <button
                   key={t.id}
                   disabled={busy}
-                  className={!arena && t.id === s?.id ? "current" : ""}
+                  className={!view && t.id === s?.id ? "current" : ""}
                   onClick={() => act("open", t.id)}
                 >
                   <MessageSquare />
@@ -481,13 +513,20 @@ function App() {
           </footer>
         </aside>
       )}
-      {arena === "code" ? (
+      {view === "missions" ? (
+        <Missions
+          key={d.root}
+          {...{ d, act, side, toggle, show, error, warn }}
+          close={() => navigate("")}
+          onArena={(id) => navigate("arena", id)}
+        />
+      ) : view === "code" ? (
         <Code
           key={d.root}
           {...{ d, act, side, toggle, show, error, warn, wait }}
-          close={() => goArena(false)}
+          close={() => navigate("")}
         />
-      ) : arena ? (
+      ) : view === "arena" ? (
         <Arena
           key={d.root}
           data={d}
@@ -495,12 +534,13 @@ function App() {
           wait={wait}
           show={show}
           act={act}
-          close={() => goArena(false)}
+          close={() => navigate("")}
           side={side}
           toggle={toggle}
           error={error}
           warn={warn}
           initial={prompt}
+          runId={runId}
         />
       ) : (
         <main>
@@ -759,7 +799,7 @@ function App() {
           </div>
         </main>
       )}
-      {!arena && review && (
+      {!view && review && (
         <Review s={s} act={act} busy={busy} close={() => inspect(false)} />
       )}
       {panel && (

@@ -23,10 +23,40 @@ import { visible, run, totals, transcript } from "../src/agent.js";
 import { undo, walk } from "../src/files.js";
 import { compete, history, review, applyCandidate } from "../src/arena.js";
 import { code, preview, acceptRename } from "../src/code.js";
+import {
+  listMissions,
+  control,
+  mission,
+  workflows,
+  enqueue,
+  workNext,
+} from "../src/missions.js";
 import { skills } from "../src/tools.js";
 
 app.setName("Atlas");
 let win, root, session, active, pending, steering;
+let background;
+async function tick() {
+  if (!root || !win || win.isDestroyed() || background) return;
+  const workspace = root;
+  background = new AbortController();
+  try {
+    const result = await workNext(workspace, {
+      signal: background.signal,
+      emit: (event) => emit({ ...event, root: workspace }),
+    });
+    if (result && workspace === root)
+      emit({
+        type: "mission-finished",
+        root: workspace,
+        sessions: sessions(workspace),
+      });
+  } catch (e) {
+    emit({ type: "mission-error", root: workspace, text: e.message });
+  } finally {
+    background = null;
+  }
+}
 function switchTo(dir) {
   root = dir && workspace(dir);
   if (root) remember(root);
@@ -44,6 +74,7 @@ function snapshot() {
     ...catalog(),
     theme: c.theme || "light",
     servers: Object.keys(c.servers),
+    workflows,
     skills: root ? [...skills(root).keys()] : [],
     configPath,
   };
@@ -81,6 +112,36 @@ async function action(_, op, data) {
   if (op === "answer") {
     if (pending?.id === data.id) reply(data.allow === true);
     return;
+  }
+  if (op.startsWith("missions-")) {
+    if (!root || data.root !== root)
+      throw Error("Select this workspace first.");
+    if (op === "missions-list")
+      return {
+        rows: listMissions(root),
+        job: data.id ? mission(root, data.id) : null,
+      };
+    if (op === "missions-add") {
+      const { prompt, workflow, models, every, runs, steps, tokens, delay } =
+        data;
+      const job = enqueue(root, {
+        prompt,
+        workflow,
+        models,
+        every,
+        runs,
+        steps,
+        tokens,
+        delay,
+      });
+      setImmediate(tick);
+      return job;
+    }
+    if (op === "missions-control") {
+      const result = control(root, data.id, data.action);
+      setImmediate(tick);
+      return result;
+    }
   }
   if (active) throw Error("Stop the active task first.");
   switch (op) {
@@ -260,6 +321,7 @@ async function launch() {
   win.once("ready-to-show", () => win.show());
   win.on("closed", () => {
     cancel();
+    background?.abort();
     win = null;
   });
   await win.loadFile(path.join(import.meta.dirname, "dist", "index.html"));
@@ -278,6 +340,7 @@ app
       if (!win) launch();
     });
     await launch();
+    setInterval(tick, 2500).unref();
   })
   .catch((e) => {
     console.error(e);

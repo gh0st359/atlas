@@ -188,6 +188,7 @@ function Details({ lane, data }) {
 export function Arena({
   data: d,
   initial,
+  runId,
   busy,
   wait,
   show,
@@ -246,6 +247,11 @@ export function Arena({
       .catch((e) => warn(e.message));
   useEffect(() => {
     updateHistory();
+    if (runId)
+      api
+        .call("arena-review", runId)
+        .then(load)
+        .catch((e) => warn(e.message));
     return api.subscribe((e) => {
       if (e.type === "arena") {
         set(e.run);
