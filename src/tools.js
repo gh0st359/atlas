@@ -3,7 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 import Ajv from "ajv";
 import { config, home, memory, setMemory } from "./store.js";
-import { read, change, clip, search } from "./files.js";
+import { code, describe } from "./code.js";
+import { read, change, clip, search, editSet, approvedSet } from "./files.js";
 
 export function shell(root, command, signal, emit) {
   signal.throwIfAborted();
@@ -123,6 +124,21 @@ export function toolbox(ctx) {
     });
   }
   add(
+    "code",
+    "Analyze JS/TS with the TypeScript compiler. Use symbols with optional query/file, diagnostics with optional file, or inspect at a 1-based file, line and column for types, definition and references.",
+    schema(
+      {
+        action: { type: "string", enum: ["inspect", "diagnostics", "symbols"] },
+        file: string,
+        line: number,
+        column: number,
+        query: string,
+      },
+      ["action"],
+    ),
+    async (args) => describe(await code(root, args, signal)),
+  );
+  add(
     "locate",
     "Rank workspace files by concepts or identifiers. Returns symbol names, line numbers and excerpts.",
     schema({ query: string }),
@@ -214,6 +230,40 @@ export function toolbox(ctx) {
       (args) => change(session, args, permit, signal),
     );
     add(
+      "rename_symbol",
+      "Rename a JS/TS identifier at file, 1-based line and column across local references. Checks for new diagnostics first.",
+      schema({ file: string, line: number, column: number, name: string }),
+      async (args) => {
+        const report = await code(root, { ...args, action: "rename" }, signal);
+        return approvedSet(
+          session,
+          report.edits,
+          "Rename " +
+            report.previous +
+            " to " +
+            report.next +
+            " across " +
+            report.edits.length +
+            " files",
+          permit,
+          signal,
+        );
+      },
+    );
+    add(
+      "edit_set",
+      "Apply interdependent replacements in a single reviewable change set. Use a unique oldText and one entry per file. Any mismatch cancels the entire set.",
+      schema({
+        edits: {
+          type: "array",
+          minItems: 1,
+          maxItems: 25,
+          items: schema({ path: string, oldText: string, newText: string }),
+        },
+      }),
+      ({ edits }) => editSet(session, edits, permit, signal),
+    );
+    add(
       "shell",
       "Run a local command in the workspace with user approval. 120s timeout.",
       schema({ command: string }),
@@ -268,7 +318,7 @@ export async function mcp(box, ctx, clients) {
     try {
       const { Client } =
         await import("@modelcontextprotocol/sdk/client/index.js");
-      const client = new Client({ name: "atlas", version: "0.3.0" });
+      const client = new Client({ name: "atlas", version: "0.4.0" });
       clients.push(client);
       let transport;
       if (spec.url) {

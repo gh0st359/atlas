@@ -92,7 +92,8 @@ export async function arenaCLI(
       : print(
           "Applied " +
             session.changes.length +
-            " files. Resume with atlas -r " +
+            (session.changes.length === 1 ? " file" : " files") +
+            ". Resume with atlas -r " +
             session.id.slice(0, 8) +
             " and use /undo to restore the set.",
         );

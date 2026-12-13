@@ -36,6 +36,13 @@ import {
 } from "../src/agent.js";
 import { undo, walk } from "../src/files.js";
 import { projectIndex } from "../src/index.js";
+import {
+  code,
+  parseCode,
+  describe,
+  preview,
+  acceptRename,
+} from "../src/code.js";
 import { arenaCLI } from "./arena.js";
 import { skills } from "../src/tools.js";
 
@@ -66,6 +73,10 @@ const help =
   "      --repair-file path      Add a local repair candidate to Arena\n" +
   '  atlas arena "task"          Compare independent patches (-m repeatable)\n' +
   "  atlas arena list            Show saved runs. Use show ID or apply ID N\n" +
+  "  atlas code symbols [text]   Browse JavaScript and TypeScript symbols\n" +
+  "  atlas code diagnostics      Report compiler issues (optional file)\n" +
+  "  atlas code inspect f.ts:1:5 Find type, definition and references\n" +
+  "  atlas code rename f.ts:1:5 newName    Preview a rename or add --apply\n" +
   '  atlas locate "concept"      Find relevant files and symbols offline\n' +
   "  atlas sessions              List saved conversations\n" +
   "  atlas logout <provider>     Remove stored credentials / custom endpoint\n\n" +
@@ -89,6 +100,7 @@ const commands = {
   "/fork": "Branch this conversation",
   "/model": "Switch models",
   "/login": "Connect a provider",
+  "/code": "Inspect JS/TS · symbols, inspect, diagnostics, rename",
   "/arena": "Compare patches · task, list, show ID or apply ID N",
   "/locate": "Find implementation by concept",
   "/mode": "Agent, plan, or edit",
@@ -232,6 +244,7 @@ async function main() {
       model: { type: "string", short: "m", multiple: true },
       check: { type: "string" },
       salvage: { type: "boolean" },
+      apply: { type: "boolean" },
       line: { type: "string" },
       trials: { type: "string" },
       "repair-file": { type: "string" },
@@ -249,7 +262,7 @@ async function main() {
     },
   });
   if (o.help) return say(help);
-  if (o.version) return say("atlas 0.3.0");
+  if (o.version) return say("atlas 0.4.0");
   root = workspace(o.cwd || process.cwd());
   const [cmd, arg] = a;
   const index = projectIndex(root);
@@ -273,6 +286,29 @@ async function main() {
       process.off("SIGINT", stop);
     }
   }
+  async function analyze(args, apply = false) {
+    const result = await code(root, parseCode(args));
+    if (apply && !result.edits)
+      throw Error("--apply is only valid for a rename");
+    const view = preview(result);
+    if (!o.json) {
+      say(result.edits ? patch(describe(result)) : clean(describe(result)));
+      if (result.more) say(dim("Showing partial results. Narrow the query."));
+    }
+    if (apply) {
+      const next = await acceptRename(root, result);
+      view.session = next.id;
+      if (!o.json)
+        say(
+          "Applied. Resume with atlas -r " +
+            next.id.slice(0, 8) +
+            " and use /undo to revert.",
+        );
+    }
+    if (o.json) say(JSON.stringify(view));
+    if (result.diagnostics?.length && !rl) process.exitCode = 2;
+  }
+  if (cmd === "code") return analyze(a.slice(1), o.apply);
   if (cmd === "locate") {
     const query = a.slice(1).join(" ");
     return say(
@@ -490,6 +526,11 @@ async function main() {
         for (const [k, v] of Object.entries(commands))
           say("  " + blue(k.padEnd(14)) + v);
       else if (name === "/login") model = (await login(arg)) || model;
+      else if (name === "/code")
+        await analyze(
+          rest.filter((w) => w !== "--apply"),
+          rest.includes("--apply"),
+        );
       else if (name === "/locate")
         say(clean(await index.map(arg)) || "No matches");
       else if (name === "/arena")

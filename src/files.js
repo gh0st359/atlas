@@ -146,15 +146,17 @@ function replace(root, name, expected, next) {
     fs.rmSync(tmp, { force: true });
   }
 }
-export async function change(
-  session,
-  { path: name, content, oldText, newText },
-  permit,
-  signal,
-) {
+function prepare(session, { path: name, content, oldText, newText }) {
   const before = read(session.root, name, true);
   let after = content;
   if (oldText !== undefined) {
+    if (
+      before?.includes("\r\n") &&
+      !before.replaceAll("\r\n", "").includes("\n")
+    ) {
+      oldText = oldText.replace(/\r?\n/g, "\r\n");
+      newText = newText.replace(/\r?\n/g, "\r\n");
+    }
     if (
       !oldText ||
       before === null ||
@@ -164,7 +166,7 @@ export async function change(
       throw Error("oldText must match exactly once");
     after = before.replace(oldText, () => newText);
   }
-  if (before === after) return "Already up to date";
+  if (before === after) return null;
   if (Buffer.byteLength(after) > max || after.includes("\0"))
     throw Error("Expected UTF-8 text up to 1 MiB");
   const patch = createTwoFilesPatch(
@@ -178,6 +180,12 @@ export async function change(
   );
   if (!patch || patch.length > 200000)
     throw Error("Diff too large. Use smaller edits.");
+  return { name, before, after, patch };
+}
+export async function change(session, args, permit, signal) {
+  const entry = prepare(session, args);
+  if (!entry) return "Already up to date";
+  const { before, after, name, patch } = entry;
   await permit({
     kind: "edit",
     title: (before === null ? "Create " : "Edit ") + name,
@@ -188,13 +196,34 @@ export async function change(
   session.changes.push({ name, before, afterHash: hash(after), patch });
   return "Saved " + name;
 }
+export async function approvedSet(session, entries, title, permit, signal) {
+  if (!entries.length) return "Already up to date";
+  const detail = entries.map((e) => e.patch).join("\n");
+  if (detail.length > 400000)
+    throw Error("Change set too large. Split the request.");
+  await permit({ kind: "edit", title, detail });
+  signal.throwIfAborted();
+  commitSet(session, entries);
+  return "Saved " + entries.map((e) => e.name).join(", ");
+}
+export async function editSet(session, edits, permit, signal) {
+  const entries = edits.map((args) => prepare(session, args)).filter(Boolean);
+  return approvedSet(
+    session,
+    entries,
+    "Edit " + entries.length + " files together",
+    permit,
+    signal,
+  );
+}
 // Validate the full set first. A synchronous commit keeps competing Atlas
 // operations in this process out of the transaction. Cross-process changes
 // are checked again immediately before each rename.
 function transact(root, entries, commit) {
   const seen = new Set();
   for (const { name, before } of entries) {
-    const key = resolveFile(root, name);
+    const target = resolveFile(root, name);
+    const key = process.platform === "linux" ? target : target.toLowerCase();
     if (seen.has(key)) throw Error("Duplicate target: " + name);
     seen.add(key);
     if (read(root, name, true) !== before)
@@ -223,21 +252,24 @@ function transact(root, entries, commit) {
     throw e;
   }
 }
-export async function applySet(session, entries) {
+export function commitSet(session, entries, saveSession = false) {
   if (!entries.length) throw Error("No changes to apply");
-  return exclusive(session, () => {
-    const batch = randomUUID();
-    const updates = entries.map(({ name, before, after, patch }) => ({
-      batch,
-      name,
-      before,
-      afterHash: hash(after),
-      patch,
-    }));
-    const next = { ...session, changes: [...session.changes, ...updates] };
-    transact(session.root, entries, () => persist(next));
-    Object.assign(session, next);
+  const batch = randomUUID();
+  const updates = entries.map(({ name, before, after, patch }) => ({
+    batch,
+    name,
+    before,
+    afterHash: hash(after),
+    patch,
+  }));
+  const next = { ...session, changes: [...session.changes, ...updates] };
+  transact(session.root, entries, () => {
+    if (saveSession) persist(next);
   });
+  Object.assign(session, next);
+}
+export function applySet(session, entries) {
+  return exclusive(session, () => commitSet(session, entries, true));
 }
 export async function undo(session) {
   return exclusive(session, () => {

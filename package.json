@@ -1,6 +1,6 @@
 {
   "name": "@gh0st359/atlas",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Atlas • local-first agent for your workspace",
   "type": "module",
   "bin": {
@@ -33,7 +33,8 @@
     "ignore": "7.0.17",
     "marked": "18.4.1",
     "marked-terminal": "8.0.2",
-    "proper-lockfile": "4.1.2"
+    "proper-lockfile": "4.1.2",
+    "typescript": "5.9.3"
   },
   "devDependencies": {
     "@fontsource-variable/inter": "5.3.2",

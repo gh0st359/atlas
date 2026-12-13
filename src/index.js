@@ -106,6 +106,13 @@ export function projectIndex(root, signal) {
           weight = boost;
         }
       });
+      const exact = d.symbols.find(
+        ([symbol]) => symbol.toLowerCase() === query.trim().toLowerCase(),
+      );
+      if (exact) {
+        score += 1000;
+        line = exact[1];
+      }
       if (score) hits.push({ name: d.name, line, score, symbols: d.symbols });
     }
     return hits
@@ -119,7 +126,8 @@ export function projectIndex(root, signal) {
         .map(({ name, line, symbols }) => {
           const parts = [
             name + (line ? ":" + line : ""),
-            symbols
+            [...symbols]
+              .sort((a, b) => Number(b[1] === line) - Number(a[1] === line))
               .slice(0, compact ? 5 : 14)
               .map(([id, n]) => id + ":" + n)
               .join("  "),

@@ -28,7 +28,7 @@ function instructions(ctx) {
     mode === "plan"
       ? "Read-only. Investigate and answer or propose a plan. Do not attempt changes."
       : "Use the available tools to act on the request.",
-    "Use locate for ranked files and symbols when the implementation spans modules. Use search for exact identifiers.",
+    "Use locate for ranked files and symbols when the implementation spans modules. Use search for exact identifiers. In JS/TS, use code for definitions, references and diagnostics. Prefer rename_symbol for semantic renames. Use edit_set for related changes to multiple files.",
     ctx.isolated
       ? "You are implementing a candidate solution in a disposable snapshot. All paths must be relative to the project, never absolute. Use write and edit directly. You cannot run commands. Do not weaken tests or change checks. Your solution will be verified separately."
       : "",
@@ -231,7 +231,10 @@ async function loop(ctx) {
           ["write", "edit"].includes(call.name)
         )
           failedEdit = JSON.stringify([call.args?.path, result.text]);
-        if (!result.error && ["write", "edit"].includes(call.name))
+        if (
+          !result.error &&
+          ["write", "edit", "edit_set", "rename_symbol"].includes(call.name)
+        )
           ctx.index.invalidate();
       }
       // Repeated failed literal edits can use a constrained repair instead.
