@@ -1,0 +1,74 @@
+name: Verify extracted CLI archives
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful Atlas native builds run on main
+        type: string
+        required: true
+
+permissions:
+  actions: read
+  contents: read
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/main' && github.event.repository.private
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require a successful native build from this repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD: ${{ inputs.run_id }}
+        run: |
+          [[ "$BUILD" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD" | jq -e '.path == ".github/workflows/desktop.yml" and .head_branch == "main" and .event == "workflow_dispatch" and .conclusion == "success"'
+  acceptance:
+    needs: validate
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+          name: Atlas-${{ matrix.os }}
+          path: packages
+      - name: Extract CLI to a path containing spaces
+        shell: bash
+        run: |
+          mkdir "User Apps"
+          tar -xf packages/Atlas-CLI-* -C "User Apps"
+      - name: Exercise the shipped runtime on Linux with a temporary Secret Service
+        if: runner.os == 'Linux'
+        run: |
+          if ! command -v gnome-keyring-daemon; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq --no-install-recommends gnome-keyring
+          fi
+          export HOME="$(mktemp -d)"
+          export XDG_RUNTIME_DIR="$(mktemp -d)"
+          dbus-run-session -- bash -e -c '
+            openssl rand -hex 24 | gnome-keyring-daemon --unlock --components=secrets
+            "User Apps/Atlas/runtime/node" test/distribution.mjs
+          '
+      - name: Exercise the shipped runtime with macOS Keychain
+        if: runner.os == 'macOS'
+        run: |
+          pass=$(openssl rand -hex 24)
+          chain="$RUNNER_TEMP/atlas-ci.keychain-db"
+          security create-keychain -p "$pass" "$chain"
+          security unlock-keychain -p "$pass" "$chain"
+          security list-keychains -d user -s "$chain"
+          security default-keychain -d user -s "$chain"
+          "User Apps/Atlas/runtime/node" test/distribution.mjs
+      - name: Exercise the shipped runtime with Windows Credential Manager
+        if: runner.os == 'Windows'
+        run: '& ".\User Apps\Atlas\runtime\node.exe" test/distribution.mjs'
+
