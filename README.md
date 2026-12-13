@@ -8,6 +8,10 @@ A local-first coding agent for macOS, Windows and Linux. Give several models the
 
 ## Install
 
+**[Download Atlas 0.4.0](https://github.com/gh0st359/atlas/releases/tag/untagged-761e04e0a9866f999226)** · [Release notes](docs/releases/0.4.0.md) · [SHA-256 checksums](docs/releases/0.4.0-SHA256SUMS)
+
+The downloads are in a private draft and require repository write access. For the latest commands and examples, use the [online workflow guide](https://github.com/gh0st359/atlas/blob/main/docs/workflows.md). The bundled guides predate this update.
+
 For the CLI, use **Node.js 22.19+** (24 LTS recommended), npm and Git authenticated for this private repository. Run this in Terminal or PowerShell.
 
 ```sh

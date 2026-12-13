@@ -135,4 +135,3 @@ atlas skill run review-invoices "Review the partial refund calculation"
 ```
 
 The personal copy lives at `~/.atlas/skills/review-invoices/SKILL.md`. It is available across workspaces. Save refuses existing names. Workspace skills under `.agents/skills` take precedence at load time. Check `atlas skill list` and `atlas skill show NAME` in the destination project. Use **Search → Use skill** or `/skill NAME TASK` to attach a skill’s text to a specific turn. Skills provide instructions and cannot grant permissions.
-

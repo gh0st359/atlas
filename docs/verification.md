@@ -4,6 +4,12 @@
 
 The [native workflow](https://github.com/gh0st359/atlas/actions/runs/49143570618) builds [9e50a87](https://github.com/gh0st359/atlas/commit/9e50a8711e9c74365b107969e09162275f8b2a06). The 45 engine and CLI tests include mission scheduling, cancellation from another client, retaining completed stages on resume, advisory limits, staged verification, compiler operations, skill drafting, local conversation search, history conflicts and grouped restores. Desktop tests cover both the source application and packaged executable. Model-dependent tests here use a loopback service or a controlled adapter.
 
+### Native packages
+
+All four jobs passed for Linux x64, Windows x64, Intel Mac and Apple Silicon Mac. The [collection workflow](https://github.com/gh0st359/atlas/actions/runs/49144449502) assembled the [private draft](https://github.com/gh0st359/atlas/releases/tag/untagged-761e04e0a9866f999226) with eight desktop packages, four portable CLI archives and a checksum file. We reconstructed the [manifest](releases/0.4.0-SHA256SUMS) from GitHub’s twelve package digests. Its hash matches the manifest uploaded by the build.
+
+The [portable acceptance jobs](https://github.com/gh0st359/atlas/actions/runs/49144446772) extracted the shipped archives and used their bundled Node runtimes to exercise the launchers, local repair and undo, compiler worker, local mission queue, report search and native credential store. All four passed. These tests launch the unpacked desktop executables and the extracted portable CLIs. Installer wizards, publisher trust and notarization remain separate release checks.
+
 ### Installed CLI
 
 The one-line Git install upgraded a Linux installation from 0.3.0 to 0.4.0. In a clean workspace the installed CLI inspected a TypeScript symbol, queued and ran a local diagnostics mission, retrieved its session by prompt text, renamed the symbol in two modules and reported zero compiler diagnostics. A separate run of the [custom review workflow](../examples/review.json) used two fixture provider adapters. The reviewer received evidence from both earlier model stages. The [design notes](design-notes.md) describe the public feature review and the limits of these checks.
