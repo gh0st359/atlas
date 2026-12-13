@@ -40,7 +40,14 @@ jobs:
           github-token: ${{ github.token }}
           name: Atlas-${{ matrix.os }}
           path: packages
+      - name: Extract the portable ZIP on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $archive = Get-Item -Path "packages/Atlas-CLI-*.zip"
+          [System.IO.Compression.ZipFile]::ExtractToDirectory($archive.FullName, (Join-Path $PWD "User Apps"))
       - name: Extract CLI to a path containing spaces
+        if: runner.os != 'Windows'
         shell: bash
         run: |
           mkdir "User Apps"
@@ -71,4 +78,3 @@ jobs:
       - name: Exercise the shipped runtime with Windows Credential Manager
         if: runner.os == 'Windows'
         run: '& ".\User Apps\Atlas\runtime\node.exe" test/distribution.mjs'
-
