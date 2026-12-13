@@ -40,6 +40,13 @@ fs.writeFileSync(
 export async function* stream({messages,provider,tools}){
  if(tools.some(t=>['shell','fetch','remember','research'].includes(t.name)))throw Error('Leaked privilege')
  const last=messages.at(-1)
+ if(provider.model==='broken'){
+   if(!tools.length)yield {type:'text',text:String.fromCharCode(96).repeat(3)+'txt\n2\n'+String.fromCharCode(96).repeat(3)}
+   else if(last.role==='user')yield {type:'call',name:'edit',args:{path:'version',oldText:'wrong',newText:'2'}}
+   else yield {type:'text',text:'Already completed.'}
+   yield {type:'done'}
+   return
+ }
  if(provider.model==='error')throw Error('Lane exception')
  if(last.role==='user'){
    const fixed=provider.model==='pass'||(provider.model==='fix'&&last.text.includes('verification command failed'))
@@ -96,4 +103,20 @@ test("unchecked runs never launch a command and respect token budgets", async ()
     result.lanes.every((l) => l.status === "error" && /budget/.test(l.error)),
   );
   assert.ok(!fs.existsSync(f("log.md")));
+});
+
+test("an inaccurate success claim triggers a constrained retry and real verification", async () => {
+  const data = await compete(root, {
+    models: ["lab/broken"],
+    prompt: "Fix version.",
+    check,
+    repairs: 1,
+  });
+  const lane = data.lanes[0];
+  assert.match(lane.actions[0].error, /exactly once/);
+  assert.equal(lane.status, "passed");
+  assert.equal(lane.checks.length, 1);
+  assert.equal(lane.actions.at(-1).name, "recover");
+  assert.equal(lane.edits[0].name, "version");
+  assert.equal(fs.readFileSync(f("version"), "utf8"), "1");
 });

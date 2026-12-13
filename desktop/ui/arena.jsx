@@ -160,11 +160,14 @@ function Details({ lane, data }) {
       )}
       {tab === "Activity" && (
         <div className="timeline">
-          {lane.actions.map(({ name, detail }, i) => (
+          {lane.actions.map(({ name, detail, error }, i) => (
             <div key={i}>
               <span>{String(i + 1).padStart(2, "0")}</span>
               <b>{name}</b>
-              <code>{detail}</code>
+              <code>
+                {detail}
+                {error && <div className="failed">{error}</div>}
+              </code>
             </div>
           ))}
           {!lane.actions.length && <div className="quiet">No tool calls</div>}
