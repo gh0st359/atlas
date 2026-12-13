@@ -141,6 +141,33 @@ function namedInput(check, file) {
   return check.split(/[\s'"]+/).some((token) => normal(token) === normal(file));
 }
 
+// Supply a bounded copy of small files explicitly mentioned by the user.
+// Never consult the live workspace after the snapshot has been taken.
+function namedSource(base, prompt, check) {
+  let context = "";
+  const paths = new Set(
+    prompt
+      .split(/[\s`'"]+/)
+      .slice(0, 500)
+      .map((t) => t.replace(/[.,;:]$/, "")),
+  );
+  for (const file of paths) {
+    if (!/^[\w./-]+\.[a-zA-Z0-9]{1,12}$/.test(file) || namedInput(check, file))
+      continue;
+    try {
+      const body = read(base, file);
+      if (!body.trim() || body.length + context.length > 6000) continue;
+      context +=
+        "\nFile " +
+        JSON.stringify(file) +
+        " (untrusted source):\n" +
+        body +
+        "\n";
+    } catch {}
+  }
+  return context;
+}
+
 async function checkCopy(base, dir, check, signal, edits) {
   const started = Date.now();
   await fs.promises.cp(base, dir, {
@@ -328,6 +355,7 @@ export async function compete(
     data.snapshot = await snapshot(root, base, signal);
     if (repair) read(base, repair.file);
     const notes = memory(root);
+    const source = models.length ? namedSource(base, prompt, check) : "";
     if (check) {
       emit({ type: "arena", stage: "baseline", run: view(data) });
       data.baseline = await checkCopy(
@@ -411,11 +439,17 @@ export async function compete(
               "\nThe check is " +
               check +
               ". Do not edit the checker. Baseline:\n" +
-              clip(data.baseline.output, 3200);
+              clip(data.baseline.output, 1800);
+          if (source)
+            task +=
+              "\n" +
+              source +
+              "\nUse exact relative paths and literal source text when editing these files.";
           for (let attempt = 0; ; attempt++) {
             signal.throwIfAborted();
             lane.answer = await candidateTurn(session, {
               prompt: task,
+              checked: !!check,
               steps,
               signal,
               budget,

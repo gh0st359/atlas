@@ -171,6 +171,7 @@ async function loop(ctx) {
   try {
     await mcp(box, ctx, clients);
     const system = instructions(ctx);
+    let lastEditError;
     for (let i = 0; i < steps; i++) {
       signal.throwIfAborted();
       if (ctx.budget.spent >= ctx.budget.limit)
@@ -206,6 +207,7 @@ async function loop(ctx) {
         continue;
       }
       let interrupt = [];
+      let failedEdit;
 
       for (const call of reply.calls) {
         signal.throwIfAborted();
@@ -223,12 +225,29 @@ async function loop(ctx) {
           result.text = clip(String(e.message));
         }
         record(result);
+        if (
+          ctx.checked &&
+          result.error &&
+          ["write", "edit"].includes(call.name)
+        )
+          failedEdit = JSON.stringify([call.args?.path, result.text]);
         if (!result.error && ["write", "edit"].includes(call.name))
           ctx.index.invalidate();
       }
+      // Repeated failed literal edits can use a constrained repair instead.
+      if (
+        ctx.checked &&
+        failedEdit &&
+        failedEdit === lastEditError &&
+        !session.changes.length
+      )
+        return "Repeated edit failure. Check the actual changes.";
+      lastEditError = failedEdit;
       for (const text of [...interrupt, ...pending()])
         record({ role: "user", text });
     }
+    if (ctx.checked)
+      return "Request limit reached. Review the verification result and patch.";
     throw Error("Step limit reached. Continue in this session to resume.");
   } finally {
     await Promise.allSettled(clients.map((client) => client.close()));
@@ -328,7 +347,7 @@ export async function run(
 
 export async function candidateTurn(
   session,
-  { model, notes, prompt, signal, emit, steps, budget, reasoning },
+  { model, notes, prompt, signal, emit, steps, budget, reasoning, checked },
 ) {
   session.messages.push({ role: "user", text: prompt });
   return loop({
@@ -337,6 +356,7 @@ export async function candidateTurn(
     mode: "edit",
     worker: true,
     isolated: true,
+    checked,
     steps,
     budget,
     reasoning,

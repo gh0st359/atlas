@@ -167,3 +167,37 @@ test("an edit to a named checker cannot earn a passing result", async () => {
   assert.equal(result.lanes[0].status, "error");
   assert.match(result.lanes[0].error, /verification command/);
 });
+
+test("a checked last-step edit is verified even when no summary request remains", async () => {
+  const data = await compete(root, {
+    prompt: "Update the version",
+    models: ["lab/pass"],
+    steps: 1,
+    check,
+    repairs: 0,
+  });
+  assert.equal(data.lanes[0].requests, 1);
+  assert.equal(data.lanes[0].status, "passed");
+  assert.match(data.lanes[0].answer, /limit/);
+});
+
+test("one shared baseline can compare a model with a local syntax repair", async () => {
+  fs.writeFileSync(
+    f("inventory.js"),
+    "module.exports=items=>items.every(Boolean)",
+  );
+  fs.writeFileSync(
+    f("inventory-check.cjs"),
+    "const ok=require('./inventory.js');if(!ok([false,true])||ok([false,false]))process.exit(1)",
+  );
+  const data = await compete(root, {
+    prompt: "Correct inventory.js",
+    models: ["lab/error"],
+    repair: { file: "inventory.js" },
+    check: "node inventory-check.cjs",
+  });
+  assert.equal(data.lanes[0].status, "error");
+  assert.equal(data.lanes[1].status, "passed");
+  assert.equal(data.lanes[1].requests, 0);
+  assert.match(data.lanes[1].edits[0].patch, /items.some/);
+});
