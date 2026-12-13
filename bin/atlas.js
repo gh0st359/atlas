@@ -241,7 +241,7 @@ async function main() {
     },
   });
   if (o.help) return say(help);
-  if (o.version) return say("atlas 0.1.0");
+  if (o.version) return say("atlas 0.2.0");
   root = workspace(o.cwd || process.cwd());
   const [cmd, arg] = a;
   const index = projectIndex(root);

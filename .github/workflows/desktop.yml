@@ -1,4 +1,4 @@
-name: Atlas desktop builds
+name: Atlas native builds
 on: workflow_dispatch
 permissions:
   contents: read
@@ -8,12 +8,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -24,14 +24,17 @@ jobs:
         run: xvfb-run -a npm run test:desktop
       - if: runner.os != 'Linux'
         run: npm run test:desktop
-      - if: runner.os != 'macOS'
-        run: npm run package
-      - if: runner.os == 'macOS'
-        run: npm run package -- --mac --arm64 --x64
-      - uses: actions/upload-artifact@v4
+      - run: npm run package
+      - if: runner.os == 'Linux'
+        run: xvfb-run -a node scripts/smoke-package.js
+      - if: runner.os != 'Linux'
+        run: node scripts/smoke-package.js
+      - run: npm run package:cli
+      - uses: actions/upload-artifact@v7
         with:
           name: Atlas-${{ matrix.os }}
           if-no-files-found: error
+          compression-level: 0
           path: |
             release/*.AppImage
             release/*.tar.gz

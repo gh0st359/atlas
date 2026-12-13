@@ -268,7 +268,7 @@ export async function mcp(box, ctx, clients) {
     try {
       const { Client } =
         await import("@modelcontextprotocol/sdk/client/index.js");
-      const client = new Client({ name: "atlas", version: "0.1.0" });
+      const client = new Client({ name: "atlas", version: "0.2.0" });
       clients.push(client);
       let transport;
       if (spec.url) {

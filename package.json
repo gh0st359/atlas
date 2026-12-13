@@ -1,6 +1,6 @@
 {
   "name": "@gh0st359/atlas",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Atlas • local-first agent for your workspace",
   "type": "module",
   "bin": {
@@ -21,7 +21,8 @@
     "package": "npm run build:ui && node scripts/notices.js && electron-builder --publish never",
     "format": "prettier --write src bin desktop/*.js desktop/ui test",
     "test:desktop": "npm run build:ui && node test/desktop.js",
-    "build:ui": "vite build desktop --base ./"
+    "build:ui": "vite build desktop --base ./",
+    "package:cli": "node scripts/notices.js && node scripts/portable.js"
   },
   "dependencies": {
     "@aws-sdk/client-bedrock-runtime": "3.1189.0",
