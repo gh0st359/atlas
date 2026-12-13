@@ -45,7 +45,7 @@ export async function arenaCLI(
           "   " +
           dim(
             lane.edits.length +
-              " files · " +
+              (lane.edits.length === 1 ? " file · " : " files · ") +
               lane.tokens.toLocaleString() +
               " tokens · " +
               (lane.elapsed / 1000).toFixed(1) +
@@ -128,14 +128,16 @@ export async function arenaCLI(
     if (!/^y(es)?$/i.test(await ask("Allow checks and retries? [y/N] ")))
       return;
   }
+  const count = models.length + (repair ? 1 : 0);
   if (!o.json)
     say(
       blue("  ◢◤  ") +
         strong("Arena") +
         dim(
           "   " +
-            (models.length + (repair ? 1 : 0)) +
-            " candidates   ·   review before applying",
+            count +
+            (count === 1 ? " candidate" : " candidates") +
+            "   ·   review before applying",
         ),
     );
   const states = new Map();

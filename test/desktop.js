@@ -140,6 +140,8 @@ try {
   await button("Undo last edit").click();
   await page.getByText("Undid edit to hello.txt").waitFor();
   assert.equal(fs.existsSync(path.join(root, "hello.txt")), false);
+  // Activity hides the sidebar on compact displays.
+  await button("Close activity").click();
   await button("Arena").click();
   await button("Local repair").click();
   fs.writeFileSync(
