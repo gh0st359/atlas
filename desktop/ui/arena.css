@@ -1,0 +1,404 @@
+.arenaScroll {
+  overflow: auto;
+  min-height: 0;
+  flex: 1;
+}
+.arenaInner {
+  width: min(820px, 100% - 66px);
+  margin: clamp(20px, 5vh, 55px) auto 40px;
+}
+.arena .popup.session {
+  width: 320px;
+  max-height: 55vh;
+  overflow: auto;
+}
+.arena .popup small {
+  padding: 7px 10px;
+}
+.arenaHero {
+  margin-bottom: 24px;
+}
+.arenaHero h1 {
+  margin: 12px 0 2px;
+  font-size: 30px;
+  font-weight: 610;
+  letter-spacing: -1.2px;
+}
+.arenaHero p {
+  color: var(--muted);
+  font-size: 13.5px;
+  margin: 6px 0;
+}
+.emblem {
+  display: grid;
+  place-items: center;
+  width: 37px;
+  height: 37px;
+  background: var(--tint);
+  color: var(--accent);
+  border-radius: 11px;
+}
+.emblem svg {
+  width: 21px;
+  height: 21px;
+}
+.arena .task {
+  min-height: 92px;
+  border: 1px solid var(--edge);
+  border-radius: 13px;
+  box-shadow: 0 3px 12px var(--shadow);
+  padding: 15px;
+  resize: vertical;
+  font-size: 14px;
+}
+.arena .task:focus {
+  border-color: color-mix(in srgb, var(--edge), var(--accent) 35%);
+}
+.sectionTitle,
+.candidate,
+.checkCommand,
+.limits,
+.facts,
+.summaryline,
+.confirmation,
+.lane > div,
+.runTag,
+.summaryline small,
+.tabs,
+.tabs button,
+.patchbox summary,
+.answer summary,
+.timeline > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sectionTitle {
+  margin: 20px 0 10px;
+}
+.sectionTitle > span,
+.lane > div > span:not(.letter),
+.confirmation > span,
+.summaryline > span,
+.patchbox summary > span {
+  flex: 1;
+}
+.arena .sectionTitle button,
+.more {
+  font-size: 12px;
+  padding: 4px 0;
+  color: var(--accent);
+}
+.arena .sectionTitle button:hover,
+.more:hover {
+  background: none;
+  text-decoration: underline;
+}
+.roster {
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  overflow: hidden;
+}
+.candidate {
+  padding: 9px 12px;
+}
+.candidate + .candidate {
+  border-top: 1px solid var(--line);
+}
+.candidate b {
+  min-width: 102px;
+  flex: 1;
+  font-weight: 535;
+}
+.candidate select {
+  width: 55%;
+  padding: 6px 9px;
+  font-size: 12.5px;
+  border-color: transparent;
+}
+.letter {
+  font: 600 12px Mono;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+}
+.l0 {
+  background: var(--tint);
+  color: var(--accent);
+}
+.l1 {
+  background: #a375df20;
+  color: #9167db;
+}
+.l2 {
+  background: #14a69a20;
+  color: #0c9b82;
+}
+.l3 {
+  background: #f8982a1c;
+  color: #d9872b;
+}
+.more {
+  margin-top: 6px;
+}
+.candidate button:disabled {
+  visibility: hidden;
+}
+.checkCommand {
+  position: relative;
+  margin: 0 0 7px;
+}
+.checkCommand svg {
+  position: absolute;
+  left: 13px;
+  color: var(--muted);
+}
+.checkCommand input {
+  font: 12.5px Mono;
+  padding: 12px 38px;
+  border-radius: 10px;
+  border-color: var(--line);
+}
+.authorize {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text);
+  font-weight: 435;
+}
+.authorize input {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--accent);
+  flex: none;
+}
+.limits label {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+}
+.arena .actions {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.arena .primary {
+  padding: 9px 15px;
+  border-radius: 9px;
+}
+.arena h2 {
+  font-size: 24px;
+  font-weight: 585;
+  letter-spacing: -0.035em;
+  margin: 6px 0;
+  line-height: 1.38;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  max-height: 7em;
+  overflow: auto;
+}
+.runTag {
+  font-size: 12px;
+  gap: 6px;
+  color: var(--accent);
+}
+.facts {
+  color: var(--muted);
+  font-size: 12px;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.facts i {
+  height: 3px;
+  width: 3px;
+  background: var(--edge);
+  border-radius: 100%;
+}
+.laneGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(165px, 100%), 1fr));
+  gap: 10px;
+  margin: 24px 0 14px;
+}
+.lane {
+  display: block;
+  text-align: left;
+  min-width: 0;
+  padding: 13px;
+  border: 1px solid var(--edge);
+  border-radius: 13px;
+  background: var(--bg);
+  box-shadow: 0 2px 6px #12203c05;
+}
+.lane.chosen {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 1px var(--blue);
+  background: color-mix(in srgb, var(--tint) 28%, var(--bg));
+}
+.lane b {
+  color: var(--ink);
+}
+.lane > small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin: 7px 0 16px;
+}
+.lane > div:last-child {
+  font-size: 12px;
+  text-transform: capitalize;
+  gap: 5px;
+}
+.lane svg {
+  width: 14px;
+  height: 14px;
+}
+.arena .passed {
+  color: #129268;
+}
+.arena .failed,
+.arena .error {
+  color: var(--alert);
+}
+.lane .error {
+  background: transparent;
+  margin: 0;
+}
+.tabs {
+  gap: 14px;
+  border-bottom: 1px solid var(--line);
+  margin: 12px 0;
+}
+.tabs button {
+  font-size: 12.5px;
+  border-radius: 0;
+  gap: 6px;
+  padding: 12px 2px;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+}
+.tabs button:hover {
+  background: transparent;
+  color: var(--ink);
+}
+.tabs .active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.tabs em {
+  font: 11px Mono;
+  background: var(--hover);
+  padding: 0 5px;
+  border-radius: 4px;
+}
+.summaryline {
+  min-height: 38px;
+}
+.summaryline small {
+  gap: 6px;
+}
+.quiet {
+  text-align: center;
+  justify-content: center;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 45px;
+  color: var(--muted);
+}
+.answer {
+  padding: 7px 0;
+  color: var(--text);
+}
+.answer p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+}
+.patchbox {
+  margin-top: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.patchbox summary {
+  background: var(--aside);
+  padding: 11px 14px;
+  font: 12px Mono;
+}
+.patchbox summary span {
+  overflow-wrap: anywhere;
+}
+.arena summary svg {
+  width: 14px;
+  height: 14px;
+}
+.arena details[open] > summary svg {
+  transform: rotate(90deg);
+}
+.unified {
+  overflow: auto;
+  font: 12px/1.9 Mono;
+}
+.unified > div {
+  white-space: pre;
+  min-width: 100%;
+  width: max-content;
+  padding: 0 10px;
+  color: var(--text);
+}
+.unified code {
+  background: none;
+  padding: 0;
+  color: var(--ink);
+}
+.unified > div span {
+  display: inline-block;
+  text-align: right;
+  width: 32px;
+  color: var(--muted);
+  font-size: 11px;
+  margin-right: 11px;
+  user-select: none;
+}
+.unified .hunk {
+  background: var(--tint);
+  color: var(--accent);
+  font-size: 11px;
+}
+.timeline > div {
+  min-width: 0;
+  padding: 10px 6px;
+  border-bottom: 1px solid var(--line);
+}
+.timeline span {
+  font: 11px Mono;
+  color: var(--muted);
+}
+.timeline code {
+  overflow-wrap: anywhere;
+}
+.confirmation {
+  border: 1px solid var(--edge);
+  background: var(--aside);
+  padding: 12px;
+  border-radius: 8px;
+  margin: 12px auto;
+}
+@media (max-height: 730px) {
+  .arenaHero .emblem {
+    display: none;
+  }
+  .arenaInner {
+    margin-top: 15px;
+  }
+  .arenaHero {
+    margin-bottom: 12px;
+  }
+  .arena .task {
+    min-height: 68px;
+  }
+}

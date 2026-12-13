@@ -34,6 +34,8 @@ import {
   visible,
 } from "../src/agent.js";
 import { undo, walk } from "../src/files.js";
+import { projectIndex } from "../src/index.js";
+import { arenaCLI } from "./arena.js";
 import { skills } from "../src/tools.js";
 
 const tty = !!(stdout.isTTY && stdin.isTTY);
@@ -57,6 +59,9 @@ const help =
   '  atlas "task"                Run once (also accepts stdin)\n' +
   "  atlas login [provider]      Connect a provider or custom endpoint\n" +
   "  atlas models [provider]     List model IDs (--refresh to discover)\n" +
+  '  atlas arena "task"          Compare independent patches (-m repeatable)\n' +
+  "  atlas arena list            Show saved runs. Use show ID or apply ID N\n" +
+  '  atlas locate "concept"      Find relevant files and symbols offline\n' +
   "  atlas sessions              List saved conversations\n" +
   "  atlas logout <provider>     Remove stored credentials / custom endpoint\n\n" +
   "  -m, --model provider/id     Override the model\n" +
@@ -67,6 +72,10 @@ const help =
   "      --mode agent|plan|edit  Ask first, read only, or auto-approve file edits\n" +
   "      --reasoning level       off, low, medium or high\n" +
   "      --steps number          Model request limit (default 30)\n" +
+  "      --tokens number         Stop after reported token usage reaches limit\n" +
+  "      --check command         Arena verification on fresh copies\n" +
+  "      --repairs number        Arena retries after failed checks (0–3)\n" +
+  "      --trust-check           Authorize local execution of generated code\n" +
   "      --json                  Stream JSON lines. Never prompts for approval.\n";
 const commands = {
   "/new": "Start fresh",
@@ -74,6 +83,8 @@ const commands = {
   "/fork": "Branch this conversation",
   "/model": "Switch models",
   "/login": "Connect a provider",
+  "/arena": "Compare patches · task, list, show ID or apply ID N",
+  "/locate": "Find implementation by concept",
   "/mode": "Agent, plan, or edit",
   "/reasoning": "Set reasoning effort",
   "/attach": "Add a workspace file",
@@ -212,7 +223,11 @@ async function main() {
       help: { type: "boolean", short: "h" },
       version: { type: "boolean", short: "v" },
       cwd: { type: "string", short: "C" },
-      model: { type: "string", short: "m" },
+      model: { type: "string", short: "m", multiple: true },
+      check: { type: "string" },
+      repairs: { type: "string" },
+      tokens: { type: "string" },
+      "trust-check": { type: "boolean" },
       resume: { type: "string", short: "r" },
       continue: { type: "boolean", short: "c" },
       mode: { type: "string" },
@@ -227,6 +242,35 @@ async function main() {
   if (o.version) return say("atlas 0.1.0");
   root = workspace(o.cwd || process.cwd());
   const [cmd, arg] = a;
+  const index = projectIndex(root);
+  async function arena(args, options) {
+    controller = new AbortController();
+    const stop = () => controller?.abort();
+    process.on("SIGINT", stop);
+    try {
+      await arenaCLI(root, args, options, {
+        say,
+        clean,
+        patch,
+        blue,
+        strong,
+        dim,
+        signal: controller.signal,
+        ask: rl ? ask : null,
+      });
+    } finally {
+      controller = null;
+      process.off("SIGINT", stop);
+    }
+  }
+  if (cmd === "locate") {
+    const query = a.slice(1).join(" ");
+    return say(
+      o.json
+        ? JSON.stringify(await index.rank(query))
+        : clean(await index.map(query)) || "No matches",
+    );
+  }
   if (cmd === "models") {
     if (o.refresh) {
       if (!arg) throw Error("Specify a provider");
@@ -246,13 +290,14 @@ async function main() {
     );
   if (cmd === "logout" && arg) return disconnect(arg);
   if (tty && !o.json) terminal();
+  if (cmd === "arena") return arena(a.slice(1), o);
   if (cmd === "login") return login(arg);
   let session = o.resume
     ? resume(o.resume)
     : o.continue && sessions(root).length
       ? open(root, sessions(root)[0].id)
       : fresh(root);
-  let model = o.model || session.model || catalog().selected,
+  let model = o.model?.at(-1) || session.model || catalog().selected,
     mode = o.mode || "agent",
     files = o.file || [],
     reasoning = o.reasoning || catalog().reasoning;
@@ -260,6 +305,14 @@ async function main() {
     controller = new AbortController();
     const abort = () => controller?.abort();
     process.on("SIGINT", abort);
+    const notes = [];
+    function steer(text) {
+      if (text.trim()) {
+        notes.push(text.trim());
+        say(dim("  Instruction queued"));
+      }
+    }
+    rl?.on("line", steer);
     let line = false,
       timer;
     function clear() {
@@ -345,6 +398,8 @@ async function main() {
         mode,
         reasoning,
         steps: Number(o.steps || 30),
+        steer: () => notes.splice(0),
+        tokens: o.tokens ? Number(o.tokens) : Infinity,
         emit,
         approve,
         signal: controller.signal,
@@ -359,6 +414,7 @@ async function main() {
         );
       files = [];
     } finally {
+      rl?.off("line", steer);
       clear();
       if (line) say();
       controller = null;
@@ -413,6 +469,10 @@ async function main() {
         for (const [k, v] of Object.entries(commands))
           say("  " + blue(k.padEnd(14)) + v);
       else if (name === "/login") model = (await login(arg)) || model;
+      else if (name === "/locate")
+        say(clean(await index.map(arg)) || "No matches");
+      else if (name === "/arena")
+        await arena(rest, { ...o, model: [model, model] });
       else if (name === "/mode") {
         const value = arg || (await choose("Mode", modes));
         if (modes.includes(value)) mode = value;

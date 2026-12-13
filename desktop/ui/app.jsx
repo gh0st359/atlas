@@ -37,7 +37,9 @@ import {
   ShieldCheck,
   ClipboardList,
   Zap,
+  Layers,
 } from "lucide-react";
+import { Arena } from "./arena";
 import { Logo, Terrain } from "./art";
 import { Btn, Modal, Review, Patch, base, key } from "./panels";
 import "./style.css";
@@ -188,6 +190,8 @@ function App() {
     [status, update] = useState(""),
     [tool, log] = useState(""),
     [output, print] = useState("");
+  const [arena, goArena] = useState(false),
+    [queued, queue] = useState(0);
   const input = useRef();
   const [dark, isDark] = useState(
     () => matchMedia("(prefers-color-scheme: dark)").matches,
@@ -205,7 +209,17 @@ function App() {
       const result = await api.call(op, data);
       if (result) {
         set(result);
-        if (["workspace", "new", "open", "remove", "fork"].includes(op)) {
+        if (
+          [
+            "workspace",
+            "new",
+            "open",
+            "remove",
+            "fork",
+            "arena-apply",
+          ].includes(op)
+        ) {
+          if (op !== "workspace") goArena(false);
           attach([]);
           if (op !== "workspace") type("");
           push([]);
@@ -234,7 +248,9 @@ function App() {
         print("");
       }
       if (e.type === "delta") write((s) => s + e.text);
+      if (e.type === "unsent") type(e.text);
       if (e.type === "message") {
+        if (e.message.role === "user") queue((n) => Math.max(0, n - 1));
         push((a) => [...a, e.message]);
         write("");
         log("");
@@ -256,11 +272,13 @@ function App() {
         if (panel) show("");
         else if (menu) pop("");
         else if (busy) act("stop");
+        else if (arena) goArena(false);
         else inspect(false);
       }
       if ((e.metaKey || e.ctrlKey) && !busy && !panel) {
         const action = {
           k: () => show("Search"),
+          ...(e.shiftKey ? { a: () => goArena(true) } : {}),
           n: fresh,
           b: () => toggle((x) => !x),
           ",": () => show("Settings"),
@@ -292,7 +310,17 @@ function App() {
   const empty = !messages.length;
   const [label, Mode] = modes[mode];
   async function submit() {
-    if (busy) return;
+    if (busy) {
+      if (!prompt.trim()) return;
+      try {
+        await api.call("steer", prompt);
+        queue((n) => n + 1);
+        type("");
+      } catch (e) {
+        warn(e.message);
+      }
+      return;
+    }
     if (!d.root) return show("Workspace");
     if (!d.selected) return show("Models");
     if (!prompt.trim()) return focus();
@@ -317,9 +345,16 @@ function App() {
     update("");
     confirm(null);
     wait(false);
+    queue(0);
     focus();
   }
   const commands = [
+    {
+      icon: Layers,
+      name: "Arena",
+      detail: key + " Shift A",
+      action: () => goArena(true),
+    },
     { icon: SquarePen, name: "New session", detail: key + " N", action: fresh },
     {
       icon: FolderOpen,
@@ -390,6 +425,15 @@ function App() {
               <SquarePen />
               New session<kbd>{key} N</kbd>
             </button>
+            <button
+              aria-label="Arena"
+              disabled={busy}
+              className={arena ? "on" : ""}
+              onClick={() => goArena(true)}
+            >
+              <Layers />
+              Arena
+            </button>
             <button disabled={busy} onClick={() => show("Search")}>
               <Search />
               Search<kbd>{key} K</kbd>
@@ -402,7 +446,7 @@ function App() {
                 <button
                   key={t.id}
                   disabled={busy}
-                  className={t.id === s?.id ? "current" : ""}
+                  className={!arena && t.id === s?.id ? "current" : ""}
                   onClick={() => act("open", t.id)}
                 >
                   <MessageSquare />
@@ -425,252 +469,279 @@ function App() {
           </footer>
         </aside>
       )}
-      <main>
-        <header>
-          {!side && (
-            <Btn title="Expand sidebar" onClick={() => toggle(true)}>
-              <PanelLeft />
-            </Btn>
-          )}
-          <button
-            className="folder"
-            title={d.root || "Select workspace"}
-            disabled={busy}
-            onClick={() => show("Workspace")}
-          >
-            <Folder />
-            <span>{base(d.root) || "Select workspace"}</span>
-            <ChevronDown size={14} />
-          </button>
-          <span className="slash">/</span>
-          <span className="title">{s?.title || "New session"}</span>
-          <div className="spacer" />
-          {!empty && (
-            <div className="anchor">
-              <button
-                className="trigger icon"
-                title="Session options"
-                disabled={busy}
-                onClick={() => menuToggle("session")}
-              >
-                <MoreHorizontal />
-              </button>
-              {menu === "session" && (
-                <div className="popup session">
-                  <button onClick={() => (pop(""), show("Rename session"))}>
-                    <TextCursorInput />
-                    Rename
-                  </button>
-                  <button onClick={() => act("fork")}>
-                    <GitFork />
-                    Fork session
-                  </button>
-                  <button onClick={() => act("export")}>
-                    <Download />
-                    Export Markdown
-                  </button>
-                  <button
-                    className="danger"
-                    onClick={() => (pop(""), show("Delete session"))}
-                  >
-                    <Trash2 />
-                    Delete
-                  </button>
+      {arena ? (
+        <Arena
+          key={d.root}
+          data={d}
+          busy={busy}
+          wait={wait}
+          show={show}
+          act={act}
+          close={() => goArena(false)}
+          side={side}
+          toggle={toggle}
+          error={error}
+          warn={warn}
+          initial={prompt}
+        />
+      ) : (
+        <main>
+          <header>
+            {!side && (
+              <Btn title="Expand sidebar" onClick={() => toggle(true)}>
+                <PanelLeft />
+              </Btn>
+            )}
+            <button
+              className="folder"
+              title={d.root || "Select workspace"}
+              disabled={busy}
+              onClick={() => show("Workspace")}
+            >
+              <Folder />
+              <span>{base(d.root) || "Select workspace"}</span>
+              <ChevronDown size={14} />
+            </button>
+            <span className="slash">/</span>
+            <span className="title">{s?.title || "New session"}</span>
+            <div className="spacer" />
+            {!empty && (
+              <div className="anchor">
+                <button
+                  className="trigger icon"
+                  title="Session options"
+                  disabled={busy}
+                  onClick={() => menuToggle("session")}
+                >
+                  <MoreHorizontal />
+                </button>
+                {menu === "session" && (
+                  <div className="popup session">
+                    <button onClick={() => (pop(""), show("Rename session"))}>
+                      <TextCursorInput />
+                      Rename
+                    </button>
+                    <button onClick={() => act("fork")}>
+                      <GitFork />
+                      Fork session
+                    </button>
+                    <button onClick={() => act("export")}>
+                      <Download />
+                      Export Markdown
+                    </button>
+                    <button
+                      className="danger"
+                      onClick={() => (pop(""), show("Delete session"))}
+                    >
+                      <Trash2 />
+                      Delete
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+            <button
+              aria-label="Toggle activity"
+              title="Toggle activity"
+              className={"activity " + (review ? "on" : "")}
+              onClick={() => inspect(!review)}
+            >
+              <PanelRight />
+              Activity{!!s?.changes.length && <em>{s.changes.length}</em>}
+            </button>
+          </header>
+          <div className="stage">
+            {empty ? (
+              <div className="intro">
+                <Terrain />
+                <h1>What are we building?</h1>
+              </div>
+            ) : (
+              <Thread {...{ messages, draft, status, tool, busy, output }} />
+            )}
+            <div className={"compose " + (empty ? "home" : "")}>
+              {error && !panel && (
+                <button className="error" onClick={() => warn("")}>
+                  {error}
+                  <X />
+                </button>
+              )}
+              {ask ? (
+                <div className="approval">
+                  <b>
+                    <ShieldCheck />
+                    {ask.title}
+                  </b>
+                  {ask.kind === "edit" ? (
+                    <Patch text={ask.detail} />
+                  ) : (
+                    <pre>{ask.detail}</pre>
+                  )}
+                  <div className="actions">
+                    <button onClick={() => act("stop")}>Stop</button>
+                    <span />
+                    <button className="outline" onClick={() => answer(false)}>
+                      Deny
+                    </button>
+                    <button className="primary" onClick={() => answer(true)}>
+                      Allow once
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="composer">
+                  {files.length > 0 && (
+                    <div className="chips">
+                      {files.map((f) => (
+                        <button
+                          key={f}
+                          onClick={() => attach(files.filter((x) => x !== f))}
+                        >
+                          <File />
+                          {base(f)}
+                          <X />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <textarea
+                    ref={input}
+                    rows="1"
+                    autoFocus
+                    value={prompt}
+                    aria-label="Task"
+                    placeholder={
+                      busy
+                        ? "Send a correction or follow-up while Atlas works…"
+                        : empty
+                          ? "Describe a task, ask a question, or type / for commands"
+                          : "Send a follow-up…"
+                    }
+                    onChange={(e) => {
+                      if (!busy && e.target.value === "/") show("Search");
+                      else type(e.target.value);
+                    }}
+                    onKeyDown={(e) => {
+                      if (
+                        e.key === "Enter" &&
+                        !e.shiftKey &&
+                        !e.nativeEvent.isComposing
+                      ) {
+                        e.preventDefault();
+                        submit();
+                      }
+                    }}
+                  />
+                  <div className="controls">
+                    <Btn
+                      title="Attach file"
+                      disabled={busy}
+                      onClick={() =>
+                        show(d.root ? "Attach files" : "Workspace")
+                      }
+                    >
+                      <Plus size={19} />
+                    </Btn>
+                    <i />
+                    <div className="anchor">
+                      <button
+                        className="trigger"
+                        disabled={busy}
+                        onClick={() => menuToggle("mode")}
+                      >
+                        <Mode />
+                        {label}
+                        <ChevronDown size={13} />
+                      </button>
+                      {menu === "mode" && (
+                        <div className="popup modes">
+                          {Object.entries(modes).map(
+                            ([k, [name, Icon, desc]]) => (
+                              <button
+                                key={k}
+                                onClick={() => {
+                                  change(k);
+                                  pop("");
+                                }}
+                              >
+                                <Icon />
+                                <div>
+                                  {name}
+                                  <small>{desc}</small>
+                                </div>
+                                {mode === k && <Check />}
+                              </button>
+                            ),
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    <div className="spacer" />
+                    <button
+                      className="model"
+                      title={d.selected || "Choose a model"}
+                      disabled={busy}
+                      onClick={() => show("Models")}
+                    >
+                      <Cpu />
+                      <span>
+                        {d.selected?.split("/").slice(1).join("/") ||
+                          "Select model"}
+                      </span>
+                      <ChevronDown size={13} />
+                    </button>
+                    {busy && prompt.trim() && (
+                      <button onClick={submit} className="outline">
+                        Send update
+                      </button>
+                    )}
+                    <button
+                      className="send"
+                      title={busy ? "Stop" : "Send"}
+                      onClick={busy ? () => act("stop") : submit}
+                    >
+                      {busy ? (
+                        <Square fill="currentColor" size={14} />
+                      ) : (
+                        <ArrowUp size={20} strokeWidth={2.2} />
+                      )}
+                    </button>
+                  </div>
+                </div>
+              )}
+              {empty ? (
+                <div className="starters">
+                  {starters.map(([Icon, name, text]) => (
+                    <button
+                      key={name}
+                      className="outline"
+                      onClick={() => {
+                        type(text);
+                        focus();
+                      }}
+                    >
+                      <Icon />
+                      {name}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="meta">
+                  <span>{d.tokens.toLocaleString()} tokens</span>
+                  <span>
+                    {busy
+                      ? queued
+                        ? queued + " queued · Esc to stop"
+                        : "Esc to stop"
+                      : "Shift + Enter for a new line"}
+                  </span>
                 </div>
               )}
             </div>
-          )}
-          <button
-            aria-label="Toggle activity"
-            title="Toggle activity"
-            className={"activity " + (review ? "on" : "")}
-            onClick={() => inspect(!review)}
-          >
-            <PanelRight />
-            Activity{!!s?.changes.length && <em>{s.changes.length}</em>}
-          </button>
-        </header>
-        <div className="stage">
-          {empty ? (
-            <div className="intro">
-              <Terrain />
-              <h1>What are we building?</h1>
-            </div>
-          ) : (
-            <Thread {...{ messages, draft, status, tool, busy, output }} />
-          )}
-          <div className={"compose " + (empty ? "home" : "")}>
-            {error && !panel && (
-              <button className="error" onClick={() => warn("")}>
-                {error}
-                <X />
-              </button>
-            )}
-            {ask ? (
-              <div className="approval">
-                <b>
-                  <ShieldCheck />
-                  {ask.title}
-                </b>
-                {ask.kind === "edit" ? (
-                  <Patch text={ask.detail} />
-                ) : (
-                  <pre>{ask.detail}</pre>
-                )}
-                <div className="actions">
-                  <button onClick={() => act("stop")}>Stop</button>
-                  <span />
-                  <button className="outline" onClick={() => answer(false)}>
-                    Deny
-                  </button>
-                  <button className="primary" onClick={() => answer(true)}>
-                    Allow once
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div className="composer">
-                {files.length > 0 && (
-                  <div className="chips">
-                    {files.map((f) => (
-                      <button
-                        key={f}
-                        onClick={() => attach(files.filter((x) => x !== f))}
-                      >
-                        <File />
-                        {base(f)}
-                        <X />
-                      </button>
-                    ))}
-                  </div>
-                )}
-                <textarea
-                  ref={input}
-                  rows="1"
-                  autoFocus
-                  value={prompt}
-                  disabled={busy}
-                  aria-label="Task"
-                  placeholder={
-                    busy
-                      ? "Atlas is working…"
-                      : empty
-                        ? "Describe a task, ask a question, or type / for commands"
-                        : "Send a follow-up…"
-                  }
-                  onChange={(e) => {
-                    if (e.target.value === "/") show("Search");
-                    else type(e.target.value);
-                  }}
-                  onKeyDown={(e) => {
-                    if (
-                      e.key === "Enter" &&
-                      !e.shiftKey &&
-                      !e.nativeEvent.isComposing
-                    ) {
-                      e.preventDefault();
-                      submit();
-                    }
-                  }}
-                />
-                <div className="controls">
-                  <Btn
-                    title="Attach file"
-                    disabled={busy}
-                    onClick={() => show(d.root ? "Attach files" : "Workspace")}
-                  >
-                    <Plus size={19} />
-                  </Btn>
-                  <i />
-                  <div className="anchor">
-                    <button
-                      className="trigger"
-                      disabled={busy}
-                      onClick={() => menuToggle("mode")}
-                    >
-                      <Mode />
-                      {label}
-                      <ChevronDown size={13} />
-                    </button>
-                    {menu === "mode" && (
-                      <div className="popup modes">
-                        {Object.entries(modes).map(
-                          ([k, [name, Icon, desc]]) => (
-                            <button
-                              key={k}
-                              onClick={() => {
-                                change(k);
-                                pop("");
-                              }}
-                            >
-                              <Icon />
-                              <div>
-                                {name}
-                                <small>{desc}</small>
-                              </div>
-                              {mode === k && <Check />}
-                            </button>
-                          ),
-                        )}
-                      </div>
-                    )}
-                  </div>
-                  <div className="spacer" />
-                  <button
-                    className="model"
-                    title={d.selected || "Choose a model"}
-                    disabled={busy}
-                    onClick={() => show("Models")}
-                  >
-                    <Cpu />
-                    <span>
-                      {d.selected?.split("/").slice(1).join("/") ||
-                        "Select model"}
-                    </span>
-                    <ChevronDown size={13} />
-                  </button>
-                  <button
-                    className="send"
-                    title={busy ? "Stop" : "Send"}
-                    onClick={busy ? () => act("stop") : submit}
-                  >
-                    {busy ? (
-                      <Square fill="currentColor" size={14} />
-                    ) : (
-                      <ArrowUp size={20} strokeWidth={2.2} />
-                    )}
-                  </button>
-                </div>
-              </div>
-            )}
-            {empty ? (
-              <div className="starters">
-                {starters.map(([Icon, name, text]) => (
-                  <button
-                    key={name}
-                    className="outline"
-                    onClick={() => {
-                      type(text);
-                      focus();
-                    }}
-                  >
-                    <Icon />
-                    {name}
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <div className="meta">
-                <span>{d.tokens.toLocaleString()} tokens</span>
-                <span>
-                  {busy ? "Esc to stop" : "Shift + Enter for a new line"}
-                </span>
-              </div>
-            )}
           </div>
-        </div>
-      </main>
-      {review && (
+        </main>
+      )}
+      {!arena && review && (
         <Review s={s} act={act} busy={busy} close={() => inspect(false)} />
       )}
       {panel && (

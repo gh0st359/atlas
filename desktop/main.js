@@ -21,10 +21,11 @@ import {
 import { catalog, connect, disconnect, discover } from "../src/models.js";
 import { visible, run, totals, transcript } from "../src/agent.js";
 import { undo, walk } from "../src/files.js";
+import { compete, history, review, applyCandidate } from "../src/arena.js";
 import { skills } from "../src/tools.js";
 
 app.setName("Atlas");
-let win, root, session, active, pending;
+let win, root, session, active, pending, steering;
 function switchTo(dir) {
   root = dir && workspace(dir);
   if (root) remember(root);
@@ -70,6 +71,11 @@ function emit(e) {
 async function action(_, op, data) {
   if (!win || _.senderFrame !== win.webContents.mainFrame)
     throw Error("Invalid frame");
+  if (op === "steer") {
+    if (!steering || !data?.trim()) throw Error("No running task");
+    steering.push(data.trim());
+    return;
+  }
   if (op === "stop") return cancel();
   if (op === "answer") {
     if (pending?.id === data.id) reply(data.allow === true);
@@ -140,11 +146,41 @@ async function action(_, op, data) {
     case "reasoning":
       configure((c) => (c.reasoning = data));
       break;
+    case "arena-list":
+      return root ? history(root) : [];
+    case "arena-review":
+      return review(root, data);
+    case "arena-apply":
+      session = await applyCandidate(root, data.id, data.number);
+      break;
+    case "arena-run": {
+      if (!root) throw Error("Open a workspace");
+      if (data.check?.trim() && !data.trusted)
+        throw Error("Authorize the verification command first");
+      active = new AbortController();
+      try {
+        return await compete(root, {
+          prompt: data.prompt,
+          models: data.models,
+          check: data.check,
+          repairs: data.repairs,
+          steps: data.steps,
+          tokens: data.tokens,
+          reasoning: config().reasoning,
+          signal: active.signal,
+          emit,
+        });
+      } finally {
+        active = null;
+      }
+    }
     case "send": {
       if (!session) throw Error("Choose a workspace first.");
       active = new AbortController();
       try {
+        steering = [];
         await run(session, {
+          steer: () => steering.splice(0),
           prompt: data.prompt,
           mode: data.mode,
           model: data.model,
@@ -162,6 +198,9 @@ async function action(_, op, data) {
       } catch (e) {
         if (!active.signal.aborted) emit({ type: "failure", text: e.message });
       } finally {
+        if (steering?.length)
+          emit({ type: "unsent", text: steering.join("\n") });
+        steering = null;
         active = null;
         reply(false);
       }

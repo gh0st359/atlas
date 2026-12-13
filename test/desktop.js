@@ -55,7 +55,7 @@ const app = await _electron.launch({
 });
 try {
   const page = await app.firstWindow({ timeout: 10000 });
-  page.setDefaultTimeout(5000);
+  page.setDefaultTimeout(12000);
   page.on("pageerror", (e) => console.error(e));
   page.on("console", (e) => {
     if (e.type() === "error") console.log(e.text());
@@ -100,6 +100,7 @@ try {
   await button("Workspace memory Add notes").click();
   await page.locator(".notes").fill("Run npm test after editing");
   await button("Save notes").click();
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
   await page.keyboard.press("Control+,");
   await button("Workspace memory Edit notes").click();
   assert.equal(
@@ -109,8 +110,36 @@ try {
   await page.keyboard.press("Escape");
   await page.keyboard.press("Control+,");
   await button("dark").click();
+  await page.locator(".app.dark").waitFor();
   await page.keyboard.press("Escape");
   await shot("dark");
+  await button("Arena").click();
+  await page
+    .getByLabel("Arena task")
+    .fill("Write a welcome file in the project root.");
+  await page.getByLabel("Verification command").fill("node verify.cjs");
+  fs.writeFileSync(
+    path.join(root, "verify.cjs"),
+    "if(!require('node:fs').existsSync('hello.txt'))process.exit(1)",
+  );
+  await page.getByRole("checkbox").check();
+  await shot("arena");
+  await button("Run Arena").click();
+  await button("Apply patch").waitFor();
+  await page.getByText("2 passed", { exact: true }).waitFor();
+  assert.equal(fs.existsSync(path.join(root, "hello.txt")), false);
+  await shot("patches");
+  await button("Apply patch").click();
+  await button("Confirm apply").click();
+  await page.getByText(/Applied Minimal/).waitFor();
+  assert.equal(
+    fs.readFileSync(path.join(root, "hello.txt"), "utf8"),
+    "Welcome to Atlas",
+  );
+  await button("Toggle activity").click();
+  await button("Undo last edit").click();
+  await page.getByText("Undid edit to hello.txt").waitFor();
+  assert.equal(fs.existsSync(path.join(root, "hello.txt")), false);
   console.log(
     "Desktop model setup, streaming tool approval, persisted edit, undo and shortcuts passed.",
   );
