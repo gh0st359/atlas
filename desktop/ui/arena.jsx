@@ -126,7 +126,7 @@ function Details({ lane, data }) {
             <details className="answer">
               <summary>
                 <ChevronRight />
-                Agent summary
+                {lane.local ? "Repair summary" : "Agent summary"}
               </summary>
               <p>{lane.answer}</p>
             </details>
@@ -209,6 +209,32 @@ export function Arena({
     [trusted, allow] = useState(false),
     [advanced, options] = useState(false);
   const [salvage, trim] = useState(false);
+  const [local, setLocal] = useState(false),
+    [target, setTarget] = useState(""),
+    [line, setLine] = useState(""),
+    [trials, setTrials] = useState(12);
+  const [sources, setSources] = useState([]);
+  useEffect(() => {
+    if (!local || !d.root || busy || run) return;
+    let stale = false;
+    api
+      .call("files")
+      .then((files) => {
+        if (!stale)
+          setSources(files.filter((name) => /\.[cm]?js$/i.test(name)));
+      })
+      .catch((e) => warn(e.message));
+    return () => {
+      stale = true;
+    };
+  }, [local, d.root, busy, run]);
+  const ready = local
+    ? target.trim() &&
+      check.trim() &&
+      trials >= 1 &&
+      trials <= 32 &&
+      (!line || +line >= 1)
+    : prompt.trim();
   const [repairs, retry] = useState(1),
     [steps, limit] = useState(20),
     [tokens, budget] = useState(120000);
@@ -266,19 +292,26 @@ export function Arena({
   }
   async function start() {
     if (!d.root) return show("Workspace");
-    if (!d.selected) return show("Models");
-    if (!prompt.trim() || busy) return;
+    if (!local && !d.selected) return show("Models");
+    if (!ready || busy) return;
     reset();
     wait(true);
     try {
       const run = await api.call("arena-run", {
-        prompt,
-        models,
+        prompt: local ? "Repair " + target.trim() : prompt,
+        models: local ? [] : models,
+        repair: local
+          ? {
+              file: target.trim(),
+              line: line ? Number(line) : undefined,
+              trials,
+            }
+          : undefined,
         check,
-        repairs,
-        salvage,
-        steps,
-        tokens,
+        repairs: local ? 0 : repairs,
+        salvage: !local && salvage,
+        steps: local ? 20 : steps,
+        tokens: local ? 120000 : tokens,
         trusted,
       });
       load(run);
@@ -368,75 +401,155 @@ export function Arena({
           {!run ? (
             <>
               <div className="arenaHero">
-                <div className="emblem">
-                  <GitCompareArrows />
+                <div className="arenaModes">
+                  <div className="emblem">
+                    {local ? <FileCode /> : <GitCompareArrows />}
+                  </div>
+                  <div className="modeSwitch">
+                    <button
+                      aria-pressed={!local}
+                      onClick={() => {
+                        setLocal(false);
+                        allow(false);
+                      }}
+                    >
+                      Compare agents
+                    </button>
+                    <button
+                      aria-pressed={local}
+                      onClick={() => {
+                        setLocal(true);
+                        allow(false);
+                      }}
+                    >
+                      Local repair
+                    </button>
+                  </div>
                 </div>
-                <h1>Compare solutions</h1>
+                <h1>{local ? "Find a small fix" : "Compare solutions"}</h1>
                 <p>
-                  Give up to four agents the same task. Review their patches
-                  before anything is applied.
+                  {local
+                    ? "Try single changes to JavaScript operators and methods against a failing test. No model required."
+                    : "Give up to four agents the same task. Review their patches before anything is applied."}
                 </p>
               </div>
-              <textarea
-                className="task"
-                aria-label="Arena task"
-                autoFocus
-                placeholder="What should the agents implement?"
-                value={prompt}
-                onChange={(e) => type(e.target.value)}
-              />
-              <div className="sectionTitle">
-                <b>Candidates</b>
-                <span />
-                <button onClick={() => show("Models")}>Configure models</button>
-              </div>
-              <div className="roster">
-                {models.map((model, i) => (
-                  <div className="candidate" key={i}>
-                    <span className={"letter l" + i}>{markers[i]}</span>
-                    <b>{names[i]}</b>
-                    <select
-                      aria-label={"Model " + markers[i]}
-                      value={model}
-                      onChange={(e) =>
-                        choose(
-                          models.map((m, j) => (j === i ? e.target.value : m)),
-                        )
-                      }
-                    >
-                      {!model && <option value="">Select model</option>}
-                      {available.map((p) => (
-                        <optgroup label={p.name} key={p.id}>
-                          {p.models.map((m) => (
-                            <option key={m} value={p.id + "/" + m}>
-                              {p.id + "/" + m}
-                            </option>
-                          ))}
-                        </optgroup>
+              {local ? (
+                <div className="limits repairFields">
+                  <label>
+                    JavaScript source
+                    <input
+                      list="repair-list"
+                      value={target}
+                      autoFocus
+                      placeholder="src/filename.js"
+                      onChange={(e) => {
+                        allow(false);
+                        setTarget(e.target.value);
+                      }}
+                    />
+                    <datalist id="repair-list">
+                      {sources.map((file) => (
+                        <option key={file} value={file} />
                       ))}
-                    </select>
-                    <Btn
-                      title="Remove candidate"
-                      disabled={models.length === 1 || i !== models.length - 1}
-                      onClick={() => choose(models.slice(0, -1))}
-                    >
-                      <Minus />
-                    </Btn>
+                    </datalist>
+                  </label>
+                  <label>
+                    Line{" "}
+                    <input
+                      type="number"
+                      min="1"
+                      placeholder="Any"
+                      value={line}
+                      onChange={(e) => {
+                        allow(false);
+                        setLine(e.target.value);
+                      }}
+                    />
+                  </label>
+                  <label>
+                    Max trials{" "}
+                    <input
+                      type="number"
+                      min="1"
+                      max="32"
+                      value={trials}
+                      onChange={(e) => {
+                        allow(false);
+                        setTrials(+e.target.value);
+                      }}
+                    />
+                  </label>
+                </div>
+              ) : (
+                <>
+                  <textarea
+                    className="task"
+                    aria-label="Arena task"
+                    autoFocus
+                    placeholder="What should the agents implement?"
+                    value={prompt}
+                    onChange={(e) => type(e.target.value)}
+                  />
+                  <div className="sectionTitle">
+                    <b>Candidates</b>
+                    <span />
+                    <button onClick={() => show("Models")}>
+                      Configure models
+                    </button>
                   </div>
-                ))}
-              </div>
-              {models.length < 4 && (
-                <button
-                  className="more"
-                  onClick={() => choose([...models, d.selected || ""])}
-                >
-                  <Plus />
-                  Add candidate
-                </button>
+                  <div className="roster">
+                    {models.map((model, i) => (
+                      <div className="candidate" key={i}>
+                        <span className={"letter l" + i}>{markers[i]}</span>
+                        <b>{names[i]}</b>
+                        <select
+                          aria-label={"Model " + markers[i]}
+                          value={model}
+                          onChange={(e) =>
+                            choose(
+                              models.map((m, j) =>
+                                j === i ? e.target.value : m,
+                              ),
+                            )
+                          }
+                        >
+                          {!model && <option value="">Select model</option>}
+                          {available.map((p) => (
+                            <optgroup label={p.name} key={p.id}>
+                              {p.models.map((m) => (
+                                <option key={m} value={p.id + "/" + m}>
+                                  {p.id + "/" + m}
+                                </option>
+                              ))}
+                            </optgroup>
+                          ))}
+                        </select>
+                        <Btn
+                          title="Remove candidate"
+                          disabled={
+                            models.length === 1 || i !== models.length - 1
+                          }
+                          onClick={() => choose(models.slice(0, -1))}
+                        >
+                          <Minus />
+                        </Btn>
+                      </div>
+                    ))}
+                  </div>
+                  {models.length < 4 && (
+                    <button
+                      className="more"
+                      onClick={() => choose([...models, d.selected || ""])}
+                    >
+                      <Plus />
+                      Add candidate
+                    </button>
+                  )}
+                </>
               )}
               <div className="sectionTitle">
                 <b>Verification</b>
-                <small>Optional</small>
+                <small>{local ? "Required" : "Optional"}</small>
               </div>
               <div className="checkCommand">
                 <Terminal />
@@ -454,6 +567,19 @@ export function Arena({
                 Each attempt uses a fresh copy. Ignored files and installed
                 dependencies are excluded.
               </small>
+              {local && (
+                <div className="repairNote">
+                  <ShieldCheck />
+                  <div>
+                    <b>Review before applying</b>
+                    <p>
+                      Atlas checks the original, tries up to {trials} edits in
+                      separate copies, then repeats both checks to confirm the
+                      first passing change.
+                    </p>
+                  </div>
+                </div>
+              )}
               {check.trim() && (
                 <label className="authorize">
                   <input
@@ -465,7 +591,7 @@ export function Arena({
                   account permissions, including retries.
                 </label>
               )}
-              {check.trim() && (
+              {!local && check.trim() && (
                 <label className="authorize">
                   <input
                     type="checkbox"
@@ -476,7 +602,7 @@ export function Arena({
                   checks per candidate
                 </label>
               )}
-              {advanced && (
+              {!local && advanced && (
                 <div className="limits">
                   <label>
                     Requests per attempt
@@ -511,23 +637,27 @@ export function Arena({
                 </div>
               )}
               <div className="actions">
-                <button onClick={() => options(!advanced)}>
-                  <SlidersHorizontal />
-                  Run limits
-                </button>
+                {!local ? (
+                  <button onClick={() => options(!advanced)}>
+                    <SlidersHorizontal />
+                    Run limits
+                  </button>
+                ) : (
+                  <small>Local only · No model requests</small>
+                )}
                 <span />
                 <button
                   onClick={start}
                   className="primary"
-                  disabled={
-                    !prompt.trim() || busy || (!!check.trim() && !trusted)
-                  }
+                  disabled={!ready || busy || (!!check.trim() && !trusted)}
                 >
                   {!d.root
                     ? "Choose workspace"
-                    : !d.selected
-                      ? "Select model"
-                      : "Run Arena"}
+                    : local
+                      ? "Find repair"
+                      : !d.selected
+                        ? "Select model"
+                        : "Run Arena"}
                   <ArrowRight />
                 </button>
               </div>
@@ -548,7 +678,10 @@ export function Arena({
               </div>
               <h2>{run.prompt}</h2>
               <div className="facts">
-                <span>{run.lanes.length} candidates</span>
+                <span>
+                  {run.lanes.length}{" "}
+                  {run.lanes.length === 1 ? "candidate" : "candidates"}
+                </span>
                 <i />{" "}
                 <span>
                   {commas(run.lanes.reduce((n, l) => n + l.tokens, 0))} tokens
@@ -599,7 +732,12 @@ export function Arena({
               <div className="summaryline">
                 <small>
                   <Clock3 />
-                  {lane.requests} requests · {commas(lane.tokens)} tokens
+                  {lane.local
+                    ? lane.checks.length + " checks after baseline"
+                    : lane.requests +
+                      " requests · " +
+                      commas(lane.tokens) +
+                      " tokens"}
                 </small>
                 <span />
                 {run.applied ? (

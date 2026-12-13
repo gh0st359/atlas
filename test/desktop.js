@@ -140,6 +140,31 @@ try {
   await button("Undo last edit").click();
   await page.getByText("Undid edit to hello.txt").waitFor();
   assert.equal(fs.existsSync(path.join(root, "hello.txt")), false);
+  await button("Arena").click();
+  await button("Local repair").click();
+  fs.writeFileSync(
+    path.join(root, "batches.cjs"),
+    "module.exports=n=>Math.floor(n/4);",
+  );
+  fs.writeFileSync(
+    path.join(root, "check.cjs"),
+    "if(require('./batches.cjs')(5)!==2)process.exit(1)",
+  );
+  await page.getByLabel("JavaScript source").fill("batches.cjs");
+  await page.getByLabel("Verification command").fill("node check.cjs");
+  await page.getByRole("checkbox", { name: /I trust/ }).check();
+  await shot("local-setup");
+  await button("Find repair").click();
+  await button("Apply patch").waitFor();
+  await page.getByText("3 checks after baseline").waitFor();
+  await shot("local-result");
+  await button("Apply patch").click();
+  await button("Confirm apply").click();
+  await page.getByText(/Applied Local repair/).waitFor();
+  assert.match(
+    fs.readFileSync(path.join(root, "batches.cjs"), "utf8"),
+    /Math.ceil/,
+  );
   console.log(
     "Desktop model setup, streaming tool approval, persisted edit, undo and shortcuts passed.",
   );

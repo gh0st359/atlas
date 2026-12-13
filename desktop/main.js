@@ -162,6 +162,7 @@ async function action(_, op, data) {
         return await compete(root, {
           prompt: data.prompt,
           models: data.models,
+          repair: data.repair,
           check: data.check,
           repairs: data.repairs,
           salvage: data.salvage === true,
