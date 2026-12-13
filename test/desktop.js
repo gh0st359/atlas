@@ -91,6 +91,25 @@ try {
     fs.readFileSync(path.join(root, "hello.txt"), "utf8"),
     "Welcome to Atlas",
   );
+  await button("Session options").click();
+  await button("Timeline").click();
+  await page.locator(".turnList button").first().click();
+  await button("Restore & branch").waitFor();
+  await shot("timeline");
+  await button("Restore & branch").click();
+  await page.getByText(/Branched before turn 1/).waitFor();
+  assert.ok(!fs.existsSync(path.join(root, "hello.txt")));
+  await button("Toggle activity").click();
+  await button("Undo last edit").click();
+  await page.getByText("Undid edit to hello.txt").waitFor();
+  assert.ok(fs.existsSync(path.join(root, "hello.txt")));
+  await page.keyboard.press("Control+k");
+  await page
+    .getByPlaceholder("Search commands and conversations…")
+    .fill("saved **hello");
+  await page.locator(".excerpt").first().click();
+  await page.locator("article").waitFor();
+  await button("Toggle activity").click();
   await button("Undo last edit").click();
   await page.getByText("Undid edit to hello.txt").waitFor();
   assert.ok(!fs.existsSync(path.join(root, "hello.txt")));

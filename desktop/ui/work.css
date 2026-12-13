@@ -351,3 +351,58 @@
     padding: 10px;
   }
 }
+.modal[aria-label="Timeline"] {
+  width: min(620px, 90vw);
+}
+.turnList,
+.restoreFiles {
+  margin-top: 16px;
+}
+.turnList b {
+  font: 12px Mono;
+  color: var(--muted);
+  width: 22px;
+}
+.turnList button span,
+.turnPrompt {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.turnList button svg {
+  margin-left: auto;
+}
+.turnList button small,
+.results button:has(.excerpt) small {
+  flex-shrink: 0;
+}
+.restoreFiles {
+  max-height: 42vh;
+  overflow: auto;
+}
+.restoreFiles details {
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  margin-bottom: 6px;
+  overflow: hidden;
+}
+.restoreFiles summary {
+  padding: 10px 12px;
+  cursor: pointer;
+  font: 12px Mono;
+  overflow-wrap: anywhere;
+}
+.restoreFiles .patch {
+  margin: 0;
+  overflow: auto;
+}
+.excerpt {
+  flex: 1;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.excerpt em {
+  display: block;
+  color: var(--muted);
+  font: 12px/1.55 Inter;
+  margin-top: 3px;
+}

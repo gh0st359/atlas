@@ -20,6 +20,7 @@ import {
 } from "../src/store.js";
 import { catalog, connect, disconnect, discover } from "../src/models.js";
 import { visible, run, totals, transcript } from "../src/agent.js";
+import { timeline, branch, previewRestore, recall } from "../src/timeline.js";
 import { undo, walk } from "../src/files.js";
 import { compete, history, review, applyCandidate } from "../src/arena.js";
 import { code, preview, acceptRename } from "../src/code.js";
@@ -165,6 +166,19 @@ async function action(_, op, data) {
       break;
     case "open":
       session = open(root, data);
+      break;
+    case "recall":
+      if (!root || root !== data.root) throw Error("Reopen this workspace.");
+      return recall(root, data.query);
+    case "timeline":
+    case "timeline-preview":
+    case "timeline-branch":
+      if (!session || data.id !== session.id)
+        throw Error("Session changed. Reopen the timeline.");
+      if (op === "timeline") return timeline(session);
+      if (op === "timeline-preview")
+        return previewRestore(session, data.number);
+      session = await branch(session, data.number, data.restore, data.stamp);
       break;
     case "fork":
       session = fork(session);

@@ -5,6 +5,8 @@ import {
   FolderOpen,
   Search,
   MessageSquare,
+  History,
+  ArrowLeft,
   RefreshCw,
   File,
   Sun,
@@ -252,21 +254,194 @@ function Models({ data, act, close }) {
     </form>
   );
 }
-function Finder({ items, onPick }) {
+function Timeline({ act, data, close }) {
+  const [items, set] = useState(null),
+    [point, select] = useState(null),
+    [plan, preview] = useState(null),
+    [error, warn] = useState(""),
+    [pending, wait] = useState(false);
+  const id = data.session.id;
+  useEffect(() => {
+    window.atlas
+      .call("timeline", { id })
+      .then(set)
+      .catch((e) => warn(e.message));
+  }, [id]);
+  async function pick(t) {
+    select(t);
+    preview(null);
+    warn("");
+    if (!t.restorable) return;
+    wait(true);
+    try {
+      preview(
+        await window.atlas.call("timeline-preview", { id, number: t.number }),
+      );
+    } catch (e) {
+      warn(e.message.replace(/^.*?Error: /, ""));
+    } finally {
+      wait(false);
+    }
+  }
+  async function go(restore) {
+    wait(true);
+    if (
+      await act("timeline-branch", {
+        id,
+        number: point.number,
+        restore,
+        stamp: plan?.stamp,
+      })
+    )
+      close();
+    wait(false);
+  }
+  return (
+    <>
+      {point ? (
+        <>
+          <button
+            disabled={pending}
+            className="outline"
+            onClick={() => {
+              select(null);
+              warn("");
+            }}
+          >
+            <ArrowLeft />
+            All turns
+          </button>
+          <h4>Before turn {point.number}</h4>
+          <p className="turnPrompt">{point.prompt}</p>
+          {pending && <small>Checking changes…</small>}
+          {plan ? (
+            <>
+              <small>
+                Restore {plan.files.length} tracked{" "}
+                {plan.files.length === 1 ? "file" : "files"} in this workspace.
+                Commands and external actions are unchanged. The original
+                session stays available.
+              </small>
+              <div className="restoreFiles">
+                {plan.files.map((f) => (
+                  <details
+                    open={plan.files.length === 1 || undefined}
+                    key={f.name}
+                  >
+                    <summary>
+                      {f.name} · {f.operation}
+                    </summary>
+                    <Patch text={f.patch} />
+                  </details>
+                ))}
+              </div>
+            </>
+          ) : (
+            !pending &&
+            !error && (
+              <small>
+                Branch the conversation up to this point. There are no tracked
+                file changes to restore.
+              </small>
+            )
+          )}
+        </>
+      ) : (
+        <>
+          <small>
+            Select a turn to branch just before it. Review any tracked edits
+            before restoring files.
+          </small>
+          <div className="results turnList">
+            {items?.toReversed().map((t) => (
+              <button key={t.number} onClick={() => pick(t)}>
+                <b>{t.number}</b>
+                <span>{t.prompt}</span>
+                {t.edits > 0 && (
+                  <small>
+                    {t.edits} {t.edits === 1 ? "edit" : "edits"}
+                  </small>
+                )}
+                <ChevronRight />
+              </button>
+            ))}
+            {items?.length === 0 && <p>No conversation turns yet.</p>}
+          </div>
+        </>
+      )}
+      {error && <p className="error">{error}</p>}
+      {point && (
+        <div className="actions">
+          <span />
+          <button
+            className={plan ? "outline" : "primary"}
+            disabled={pending}
+            onClick={() => go(false)}
+          >
+            Branch chat only
+          </button>
+          {plan && (
+            <button
+              className="primary"
+              disabled={pending}
+              onClick={() => go(true)}
+            >
+              <History />
+              Restore &amp; branch
+            </button>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+function Finder({ items, onPick, root, openSession }) {
   const [q, set] = useState(""),
     [index, focus] = useState(0);
+  const [result, save] = useState(null);
+  useEffect(() => {
+    const query = q.trim();
+    if (!root || query.length < 2 || query.length > 200) return;
+    let live = true;
+    const timer = setTimeout(
+      () =>
+        window.atlas
+          .call("recall", { root, query })
+          .then((res) => {
+            if (live) save({ ...res, q });
+          })
+          .catch(() => {
+            if (live) save(null);
+          }),
+      180,
+    );
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [q, root]);
+  const hits = result?.q === q ? result.matches : [];
   const shown = items
     .filter((t) =>
       (t.name + " " + (t.detail || "")).toLowerCase().includes(q.toLowerCase()),
     )
-    .slice(0, 100);
+    .slice(0, 100)
+    .concat(
+      hits.map((r) => ({
+        name: r.title,
+        detail: "Turn " + r.number,
+        excerpt: r.excerpt,
+        icon: History,
+        action: () => openSession(r.id),
+      })),
+    );
   return (
     <>
       <div className="filter">
         <Search />
         <input
           autoFocus
-          placeholder="Search…"
+          placeholder={root ? "Search commands and conversations…" : "Search…"}
           value={q}
           onChange={(e) => {
             set(e.target.value);
@@ -293,7 +468,7 @@ function Finder({ items, onPick }) {
       </div>
       <div className="results">
         {shown.length ? (
-          shown.map(({ name, icon: Icon, detail }, i) => (
+          shown.map(({ name, icon: Icon, detail, excerpt }, i) => (
             <button
               id={"option" + i}
               key={i}
@@ -301,7 +476,10 @@ function Finder({ items, onPick }) {
               onClick={() => onPick(shown[i])}
             >
               <Icon />
-              <span>{name}</span>
+              <span className={excerpt ? "excerpt" : ""}>
+                {name}
+                {excerpt && <em>{excerpt}</em>}
+              </span>
               <small>{detail}</small>
             </button>
           ))
@@ -436,9 +614,12 @@ export function Modal({
         }}
       />
     );
+  if (panel === "Timeline") content = <Timeline {...{ act, data, close }} />;
   if (panel === "Search")
     content = (
       <Finder
+        root={data.root}
+        openSession={(id) => act("open", id)}
         items={[
           ...commands,
           ...data.sessions.map((s) => ({

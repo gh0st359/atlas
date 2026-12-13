@@ -18,6 +18,7 @@ import {
   ChevronRight,
   Compass,
   GitFork,
+  History,
   MoreHorizontal,
   FileDiff,
   File,
@@ -227,6 +228,7 @@ function App() {
             "open",
             "remove",
             "fork",
+            "timeline-branch",
             "arena-apply",
             "code-apply",
           ].includes(op)
@@ -399,6 +401,12 @@ function App() {
             icon: Paperclip,
             name: "Attach file",
             action: () => show("Attach files"),
+          },
+          {
+            icon: History,
+            name: "Timeline",
+            detail: "Rewind or branch",
+            action: () => show("Timeline"),
           },
           {
             icon: FileDiff,
@@ -578,6 +586,10 @@ function App() {
                     <button onClick={() => (pop(""), show("Rename session"))}>
                       <TextCursorInput />
                       Rename
+                    </button>
+                    <button onClick={() => (pop(""), show("Timeline"))}>
+                      <History />
+                      Timeline
                     </button>
                     <button onClick={() => act("fork")}>
                       <GitFork />
