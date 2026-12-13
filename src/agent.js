@@ -1,3 +1,4 @@
+import { requestedSkill } from "./learning.js";
 import { randomUUID } from "node:crypto";
 import { memory, fresh, persist, exclusive } from "./store.js";
 import { attachments, read, clip } from "./files.js";
@@ -285,6 +286,7 @@ export async function run(
   )
     throw Error("Invalid run settings");
   const provider = lookup(model);
+  const available = skills(session.root);
   const input = {
     role: "user",
     turn: randomUUID(),
@@ -292,6 +294,7 @@ export async function run(
     files,
     ...attachments(session.root, files),
   };
+  input.extra += requestedSkill(available, prompt);
   return exclusive(session, async () => {
     fixIncomplete(session);
     if (!session.messages.length)
@@ -310,7 +313,7 @@ export async function run(
       steps,
       reasoning,
       approve,
-      skills: skills(session.root),
+      skills: available,
     };
     let remaining = 6;
     ctx.research = async (questions) => {

@@ -35,7 +35,8 @@ import {
   visible,
 } from "../src/agent.js";
 import { timeline, branch, previewRestore, recall } from "../src/timeline.js";
-import { undo, walk } from "../src/files.js";
+import { draftSkill, saveSkill } from "../src/learning.js";
+import { undo, walk, read } from "../src/files.js";
 import { projectIndex } from "../src/index.js";
 import {
   code,
@@ -86,6 +87,9 @@ const help =
   "  atlas code inspect f.ts:1:5 Find type, definition and references\n" +
   "  atlas code rename f.ts:1:5 newName    Preview a rename or add --apply\n" +
   '  atlas locate "concept"      Find relevant files and symbols offline\n' +
+  "  atlas learn -r id           Draft a reusable skill from a session\n" +
+  "  atlas skill save name -f f  Save reviewed Markdown as a personal skill\n" +
+  "  atlas skill run name task   Apply a skill to a task. Also list and show\n" +
   "  atlas recall phrase         Search the workspace conversation history\n" +
   "  atlas timeline [N] -r id    List turns or preview a rewind before N\n" +
   "                              --branch for chat only, --apply to restore files too\n" +
@@ -125,6 +129,8 @@ const commands = {
   "/undo": "Revert last file edit",
   "/history": "Render transcript",
   "/memory": "Show notes, append text, or clear with --clear",
+  "/learn": "Draft a skill from this session and review before saving",
+  "/skill": "Use a named skill · /skill NAME TASK",
   "/skills": "List skills and MCP servers",
   "/help": "Show shortcuts",
   "/exit": "Close Atlas",
@@ -593,7 +599,45 @@ async function main() {
       process.off("SIGINT", abort);
     }
   }
-  let prompt = a.join(" ");
+  async function learn() {
+    controller = new AbortController();
+    const stop = () => controller?.abort();
+    process.on("SIGINT", stop);
+    try {
+      return await draftSkill(session, model, controller.signal);
+    } finally {
+      controller = null;
+      process.off("SIGINT", stop);
+    }
+  }
+  if (cmd === "learn") {
+    if (a.length !== 1 || !(o.resume || o.continue))
+      throw Error("Usage: atlas learn -r ID [-m provider/model]");
+    const draft = await learn();
+    return say(o.json ? JSON.stringify(draft) : draft.text);
+  }
+  if (cmd === "skill") {
+    const name = a[2];
+    if (arg === "list" || !arg) {
+      const names = [...skills(root).keys()];
+      return say(o.json ? JSON.stringify(names) : names.map(clean).join("\n"));
+    }
+    if (arg === "show" && name) {
+      const body = skills(root).get(name);
+      if (!body) throw Error("Unknown skill");
+      return say(o.json ? JSON.stringify({ name, text: body }) : clean(body));
+    }
+    if (arg === "save" && name && files.length === 1) {
+      const file = saveSkill(root, name, read(root, files[0]));
+      return say(o.json ? JSON.stringify({ file }) : clean(file));
+    }
+    if (arg !== "run" || !name)
+      throw Error(
+        "Use atlas skill list, show NAME, save NAME -f FILE or run NAME TASK",
+      );
+  }
+  let prompt =
+    cmd === "skill" ? ["/skill", ...a.slice(2)].join(" ") : a.join(" ");
   if (!stdin.isTTY) prompt = (prompt + "\n" + readFileSync(0, "utf8")).trim();
   if (prompt) return send(prompt);
   if (!rl) return say(help);
@@ -726,6 +770,32 @@ async function main() {
             setMemory(root, "", prior);
         } else if (arg) setMemory(root, prior + "\n" + arg, prior);
         say(clean(memory(root)) || "No workspace notes");
+      } else if (name === "/skill") {
+        if (!model) model = await login();
+        if (model) await send(line);
+      } else if (name === "/learn") {
+        if (!arg) throw Error("Use /learn NAME to draft a personal skill.");
+        if (!model) throw Error("Choose a model first with /login.");
+        if (
+          !/^y(es)?$/i.test(
+            await ask(
+              "Send conversation excerpts and tool names with status to " +
+                clean(model) +
+                "? [y/N] ",
+            ),
+          )
+        )
+          continue;
+        const draft = await learn();
+        say(draft.text);
+        if (
+          /^y(es)?$/i.test(
+            await ask(
+              "Review for private data and unsafe instructions. Save this skill for all workspaces? [y/N] ",
+            ),
+          )
+        )
+          say(clean(saveSkill(root, arg, draft.text)));
       } else if (name === "/skills")
         say(
           "Skills  " +

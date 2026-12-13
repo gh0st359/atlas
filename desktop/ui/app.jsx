@@ -19,6 +19,7 @@ import {
   Compass,
   GitFork,
   History,
+  BookOpen,
   MoreHorizontal,
   FileDiff,
   File,
@@ -398,6 +399,29 @@ function App() {
     ...(d.root
       ? [
           {
+            icon: BookOpen,
+            name: "Create skill",
+            detail: "Write or draft from session",
+            action: () => show("Create skill"),
+          },
+          ...d.skills
+            .filter((name) => !/\s/.test(name))
+            .map((name) => ({
+              icon: BookOpen,
+              name: "Use skill · " + name,
+              detail: "Add to prompt",
+              action: () => {
+                navigate("");
+                type(
+                  "/skill " +
+                    name +
+                    " " +
+                    prompt.replace(/^\/skill\s+\S+\s*/, ""),
+                );
+                focus();
+              },
+            })),
+          {
             icon: Paperclip,
             name: "Attach file",
             action: () => show("Attach files"),
@@ -594,6 +618,10 @@ function App() {
                     <button onClick={() => act("fork")}>
                       <GitFork />
                       Fork session
+                    </button>
+                    <button onClick={() => (pop(""), show("Create skill"))}>
+                      <BookOpen />
+                      Create skill
                     </button>
                     <button onClick={() => act("export")}>
                       <Download />

@@ -6,6 +6,7 @@ import {
   Search,
   MessageSquare,
   History,
+  BookOpen,
   ArrowLeft,
   RefreshCw,
   File,
@@ -254,6 +255,111 @@ function Models({ data, act, close }) {
     </form>
   );
 }
+function SkillEditor({ data, act, close }) {
+  const [text, write] = useState(""),
+    [name, setName] = useState(""),
+    [pending, wait] = useState(false),
+    [error, warn] = useState("");
+  const id = data.session.id;
+  useEffect(
+    () => () => {
+      window.atlas.call("skill-cancel", { id }).catch(() => {});
+    },
+    [id],
+  );
+  async function draft() {
+    wait(true);
+    warn("");
+    try {
+      const result = await window.atlas.call("skill-draft", {
+        id,
+        model: data.selected,
+      });
+      write(result.text);
+    } catch (e) {
+      warn(e.message.replace(/^.*?Error: /, ""));
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <form
+      onSubmit={async (e) => {
+        e.preventDefault();
+        wait(true);
+        if (await act("skill-save", { id, name, text })) close();
+        wait(false);
+      }}
+    >
+      <small>
+        Write your own instructions or draft a procedure from this session.
+        Saved skills are available to Atlas in all workspaces on this computer.
+      </small>
+      <label>
+        Skill name
+        <input
+          required
+          autoFocus
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          maxLength={48}
+          placeholder="review-migrations"
+        />
+      </label>
+      <label>
+        Instructions
+        <textarea
+          className="notes skillText"
+          disabled={pending}
+          required
+          maxLength={16000}
+          placeholder="When to use this skill, what to do, and how to check the result…"
+          value={text}
+          onChange={(e) => write(e.target.value)}
+        />
+      </label>
+      {error && <p className="error">{error}</p>}
+      {text ? (
+        <small>
+          Remove private details and review every instruction. To use it, open
+          Search or type /skill {name || "name"} followed by your task.
+        </small>
+      ) : data.selected ? (
+        <small>
+          Drafting sends conversation excerpts, tool names and completion status
+          to {data.selected}. Raw tool output and attached files are excluded.
+        </small>
+      ) : (
+        <small>Choose a model to draft from a conversation.</small>
+      )}
+      <div className="actions">
+        {!text && data.selected && (
+          <button
+            type="button"
+            className="outline"
+            onClick={draft}
+            disabled={pending}
+          >
+            <BookOpen />
+            {pending ? "Drafting…" : "Draft with model"}
+          </button>
+        )}
+        <span />
+        <button type="button" onClick={close}>
+          Cancel
+        </button>
+        <button
+          className="primary"
+          type="submit"
+          disabled={!name || !text.trim() || pending}
+        >
+          Save skill
+        </button>
+      </div>
+    </form>
+  );
+}
+
 function Timeline({ act, data, close }) {
   const [items, set] = useState(null),
     [point, select] = useState(null),
@@ -614,6 +720,8 @@ export function Modal({
         }}
       />
     );
+  if (panel === "Create skill")
+    content = <SkillEditor {...{ data, act, close }} />;
   if (panel === "Timeline") content = <Timeline {...{ act, data, close }} />;
   if (panel === "Search")
     content = (

@@ -32,11 +32,12 @@ import {
   enqueue,
   workNext,
 } from "../src/missions.js";
+import { draftSkill, saveSkill } from "../src/learning.js";
 import { skills } from "../src/tools.js";
 
 app.setName("Atlas");
 let win, root, session, active, pending, steering;
-let background;
+let background, drafting;
 async function tick() {
   if (!root || !win || win.isDestroyed() || background) return;
   const workspace = root;
@@ -109,6 +110,10 @@ async function action(_, op, data) {
     steering.push(data.trim());
     return;
   }
+  if (op === "skill-cancel") {
+    if (drafting?.id === data.id) drafting.controller.abort();
+    return;
+  }
   if (op === "stop") return cancel();
   if (op === "answer") {
     if (pending?.id === data.id) reply(data.allow === true);
@@ -166,6 +171,27 @@ async function action(_, op, data) {
       break;
     case "open":
       session = open(root, data);
+      break;
+    case "skill-draft": {
+      if (!session || session.id !== data.id || drafting)
+        throw Error("Reopen the session before drafting.");
+      if (data.model !== catalog().selected)
+        throw Error("Model changed. Reopen the editor.");
+      drafting = { id: data.id, controller: new AbortController() };
+      try {
+        return await draftSkill(
+          session,
+          data.model,
+          drafting.controller.signal,
+        );
+      } finally {
+        drafting = null;
+      }
+    }
+    case "skill-save":
+      if (!session || session.id !== data.id)
+        throw Error("Reopen the session before saving.");
+      saveSkill(root, data.name, data.text);
       break;
     case "recall":
       if (!root || root !== data.root) throw Error("Reopen this workspace.");
@@ -336,6 +362,7 @@ async function launch() {
   win.on("closed", () => {
     cancel();
     background?.abort();
+    drafting?.controller.abort();
     win = null;
   });
   await win.loadFile(path.join(import.meta.dirname, "dist", "index.html"));

@@ -406,3 +406,12 @@
   font: 12px/1.55 Inter;
   margin-top: 3px;
 }
+
+.modal[aria-label="Create skill"] {
+  width: min(560px, 90vw);
+}
+.skillText {
+  height: clamp(140px, 26vh, 340px);
+  margin-top: 6px;
+  font: 13px/1.6 Mono;
+}

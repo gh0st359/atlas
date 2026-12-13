@@ -18,20 +18,25 @@ const server = http.createServer(async (req, res) => {
   let body = "";
   for await (const chunk of req) body += chunk;
   const done = JSON.parse(body).messages.at(-1).role === "tool";
-  const delta = done
-    ? { content: "Saved **hello.txt**." }
-    : {
-        tool_calls: [
-          {
-            index: 0,
-            id: "call_1",
-            function: {
-              name: "write",
-              arguments: '{"path":"hello.txt","content":"Welcome to Atlas"}',
+  const learning = JSON.parse(body)
+    .messages.at(-1)
+    .content.startsWith("Summarize this session");
+  const delta = learning
+    ? { content: "# Welcome files\nReview the wording first." }
+    : done
+      ? { content: "Saved **hello.txt**." }
+      : {
+          tool_calls: [
+            {
+              index: 0,
+              id: "call_1",
+              function: {
+                name: "write",
+                arguments: '{"path":"hello.txt","content":"Welcome to Atlas"}',
+              },
             },
-          },
-        ],
-      };
+          ],
+        };
   res.writeHead(200, { "content-type": "text/event-stream" });
   res.end(
     "data: " +
@@ -91,6 +96,37 @@ try {
     fs.readFileSync(path.join(root, "hello.txt"), "utf8"),
     "Welcome to Atlas",
   );
+  await button("Session options").click();
+  await button("Create skill").click();
+  await page.getByPlaceholder("review-migrations").fill("welcome-files");
+  await button("Draft with model").click();
+  await button("Save skill").waitFor();
+  await page.waitForFunction(() =>
+    document.querySelector(".skillText")?.value.includes("Review the wording"),
+  );
+  await shot("skill");
+  assert.ok(
+    !fs.existsSync(path.join(state, "skills", "welcome-files", "SKILL.md")),
+  );
+  await page
+    .locator(".skillText")
+    .fill("# Welcome files\nAsk before overwriting an existing welcome file.");
+  await button("Save skill").click();
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
+  assert.match(
+    fs.readFileSync(
+      path.join(state, "skills", "welcome-files", "SKILL.md"),
+      "utf8",
+    ),
+    /Ask before/,
+  );
+  await page.keyboard.press("Control+k");
+  await page.getByText("Use skill · welcome-files").click();
+  assert.equal(
+    await page.getByLabel("Task", { exact: true }).inputValue(),
+    "/skill welcome-files ",
+  );
+  await page.getByLabel("Task", { exact: true }).fill("");
   await button("Session options").click();
   await button("Timeline").click();
   await page.locator(".turnList button").first().click();
