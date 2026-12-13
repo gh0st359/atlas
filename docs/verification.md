@@ -4,6 +4,10 @@
 
 The [native workflow](https://github.com/gh0st359/atlas/actions/runs/49143570618) builds [9e50a87](https://github.com/gh0st359/atlas/commit/9e50a8711e9c74365b107969e09162275f8b2a06). The 45 engine and CLI tests include mission scheduling, cancellation from another client, retaining completed stages on resume, advisory limits, staged verification, compiler operations, skill drafting, local conversation search, history conflicts and grouped restores. Desktop tests cover both the source application and packaged executable. Model-dependent tests here use a loopback service or a controlled adapter.
 
+### Installed CLI
+
+The one-line Git install upgraded a Linux installation from 0.3.0 to 0.4.0. In a clean workspace the installed CLI inspected a TypeScript symbol, queued and ran a local diagnostics mission, retrieved its session by prompt text, renamed the symbol in two modules and reported zero compiler diagnostics. A separate run of the [custom review workflow](../examples/review.json) used two fixture provider adapters. The reviewer received evidence from both earlier model stages. The [design notes](design-notes.md) describe the public feature review and the limits of these checks.
+
 ### Multi-file rename exercise
 
 Run `node scripts/check-refactor.mjs` after installing dependencies. The script generates a disposable 74-file ESM project with 72 consumers including 24 aliased imports. Half the consumers use CRLF. The fixture deliberately reuses the target name in unrelated properties, function parameters, strings and comments. It checks every proposed change against expected text, runs the fixture before the rename, after apply and after undo, and compares the restored files byte for byte.
