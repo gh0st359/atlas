@@ -2,11 +2,11 @@
 
 ## Build and run checks
 
-The [Atlas 0.2.0 native build](https://github.com/gh0st359/atlas/actions/runs/49055301473) targets [4812ea1](https://github.com/gh0st359/atlas/commit/4812ea1). On each host it runs the engine and Electron tests, packages the application, repeats the desktop scenario against the unpacked executable and runs the portable CLI. Run `npm ci`, `npm test` and `npm run test:desktop` in a clean checkout to repeat the full suite.
+The [Atlas 0.3.0 native build](https://github.com/gh0st359/atlas/actions/runs/49058484847) targets [955e0dd](https://github.com/gh0st359/atlas/commit/955e0dd). On each host it runs the engine and Electron tests, packages the application, repeats the desktop scenario against the unpacked executable and runs the portable CLI. Run `npm ci`, `npm test` and `npm run test:desktop` in a clean checkout to repeat the full suite.
 
 The default engine tests isolate the Atlas profile in a temporary folder. They check split streaming data, request translation, permission denial, read-only mode, approvals, recovery, path restrictions, undo conflicts, parallel readers, memory, a private adapter, a piped CLI task, shell output, cancellation and an actual MCP stdio exchange. No test tokens grant access to a hosted model.
 
-The desktop test launches Electron against a local HTTP fixture, configures a provider, submits a prompt, approves the diff, checks the file, undoes the edit, and exercises settings and keyboard shortcuts. It also verifies two Arena candidates, applies one patch and undoes it. Set `ATLAS_EXEC` to the absolute path of an extracted executable to test a package. Use `SHOTS` to capture the welcome view, approval prompt, activity view and dark theme.
+The desktop test launches Electron against a local HTTP fixture, configures a provider, submits a prompt, approves the diff, checks the file, undoes the edit, and exercises settings and keyboard shortcuts. It also verifies two Arena candidates, applies one patch, undoes it and completes a separate local JavaScript repair. Set `ATLAS_EXEC` to the absolute path of an extracted executable to test a package. Use `SHOTS` to capture the welcome view, approval prompt, activity view and dark theme.
 
 ## Manual local inference and handoff
 
@@ -51,3 +51,26 @@ node scripts/evaluate.js --trust-check
 Choose a single case with `--task shipping`, `--task config` or `--task leaderboard`. Pass one to four `-m provider/model` flags to specify the roster. For comparisons, keep the number and order of strategies, model settings and hardware fixed. Each candidate has six requests per attempt, one repair, optional patch reduction enabled and a 32,000 reported-token limit.
 
 The JSON lines include per-candidate checks, elapsed time, model calls and reported tokens. A task scores once if any candidate passes. Exit status 2 means at least one task was unsolved. The tests are unavailable through candidate file tools, but a failed assertion is visible to the repair loop and executed code is unrestricted. These are regression checks for the complete loop. Three small problems cannot establish competitive performance on real repositories.
+
+## Recorded regression results
+
+The tests below ran on Linux with Node 24.22.3. The language model was Qwen3 0.6B Q8_0 through llama.cpp b13171 on CPU. The settings were an 8K context, thinking disabled, three inference threads and two strategies running concurrently. The machine was also running development tasks. Durations in the raw data include that load.
+
+| Case | Two model candidates | Local JavaScript repair |
+| --- | --- | --- |
+| Inclusive shipping threshold | Failed checks, no change | Passed |
+| Preserve falsy settings | No change from either candidate | Passed |
+| Keep input order while ranking scores | Both failed checks | Passed |
+| Solved | 0 of 3 | 3 of 3 |
+
+[Model run data](results/qwen3-0.6b.jsonl) · [Local repair data](results/local-repair.jsonl)
+
+The earlier shipping example and the repeatable evaluation use different wording, source comments and test scripts. This small model sometimes produced a passing patch and often failed. Atlas offered no failed or empty patch for application. The separate deterministic search used zero model requests. These cases informed the JavaScript rules during development, so this is a regression suite with known examples. A general quality claim would require independent tasks and a controlled comparison across harnesses.
+
+To reproduce the second column of results with models, use the commands above. For the local search use `node scripts/evaluate.js --local --trust-check`. The search stops at the first candidate that passes twice with two original failures. In its check array, `[true, false, true]` represents a candidate pass, the expected repeat baseline failure, and a second candidate pass. The initial failing baseline is recorded separately.
+
+## Desktop recording
+
+The [30-second demonstration](local-repair.mp4) shows the Linux desktop applying and undoing a rounding fix in a temporary packing project. A self-contained check tests six order sizes. The script asserts that the patch is present and the original text returns after undo. The blue pointer is a recording aid.
+
+To record it again, build the UI, start a dedicated empty X11 display at least 1280 × 864, and set both `DISPLAY` and `ATLAS_DEMO_DISPLAY` to that display. Run `node scripts/demo.mjs /path/to/new-recording.mp4` with FFmpeg installed. The script captures the upper-left region of that display. Keep other applications off it.

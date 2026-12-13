@@ -1,0 +1,4 @@
+{"task":"shipping","run":"56804f67-47c7-45ef-b734-92053f8aeb83","elapsedMs":276,"candidates":[{"strategy":"Local repair","model":"JavaScript · local","status":"passed","requests":0,"tokens":0,"checks":[true,false,true],"recovered":false,"reduced":false,"elapsedMs":190}]}
+{"task":"config","run":"9b93ae48-f302-4b2b-8bca-e68065c0aea0","elapsedMs":217,"candidates":[{"strategy":"Local repair","model":"JavaScript · local","status":"passed","requests":0,"tokens":0,"checks":[true,false,true],"recovered":false,"reduced":false,"elapsedMs":161}]}
+{"task":"leaderboard","run":"be715ec6-4246-4699-ab7b-9845e2ed49f6","elapsedMs":245,"candidates":[{"strategy":"Local repair","model":"JavaScript · local","status":"passed","requests":0,"tokens":0,"checks":[true,false,true],"recovered":false,"reduced":false,"elapsedMs":191}]}
+{"solved":3,"total":3}

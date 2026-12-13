@@ -4,6 +4,8 @@ A local-first coding agent for macOS, Windows and Linux. Give several models the
 
 ![Atlas desktop with workspace picker, task composer and quick starts](docs/atlas.png)
 
+[Watch the 30-second desktop demo](docs/local-repair.mp4) · [Review the test results](docs/verification.md#recorded-regression-results)
+
 ## Install
 
 For the CLI, use **Node.js 22.19+** (24 LTS recommended), npm and Git authenticated for this private repository. Run this in Terminal or PowerShell.
