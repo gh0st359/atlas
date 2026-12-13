@@ -43,6 +43,7 @@ import {
   preview,
   acceptRename,
 } from "../src/code.js";
+import { missions } from "./mission.js";
 import { arenaCLI } from "./arena.js";
 import { skills } from "../src/tools.js";
 
@@ -71,6 +72,12 @@ const help =
   "  atlas repair file.js        Test local JS repairs (--check required)\n" +
   "      --line N --trials N     Focus on one line or limit trials (1–32)\n" +
   "      --repair-file path      Add a local repair candidate to Arena\n" +
+  '  atlas mission run "goal"    Parallel research, review or implementation\n' +
+  '  atlas mission queue "goal"  Schedule work (--after 5m --every 1d --runs 3)\n' +
+  "  atlas mission worker        Process the current workspace queue (--once)\n" +
+  "  atlas mission list          Also show, stop, resume, repeat, remove ID\n" +
+  "      --workflow NAME         investigate, review, implement or health\n" +
+  "      --flow path.json        Custom workflow. See atlas mission workflows\n" +
   '  atlas arena "task"          Compare independent patches (-m repeatable)\n' +
   "  atlas arena list            Show saved runs. Use show ID or apply ID N\n" +
   "  atlas code symbols [text]   Browse JavaScript and TypeScript symbols\n" +
@@ -101,6 +108,7 @@ const commands = {
   "/model": "Switch models",
   "/login": "Connect a provider",
   "/code": "Inspect JS/TS · symbols, inspect, diagnostics, rename",
+  "/mission": "Run or queue a workflow, list or show missions",
   "/arena": "Compare patches · task, list, show ID or apply ID N",
   "/locate": "Find implementation by concept",
   "/mode": "Agent, plan, or edit",
@@ -245,6 +253,13 @@ async function main() {
       check: { type: "string" },
       salvage: { type: "boolean" },
       apply: { type: "boolean" },
+      ...Object.fromEntries(
+        ["after", "every", "runs", "flow", "workflow"].map((k) => [
+          k,
+          { type: "string" },
+        ]),
+      ),
+      once: { type: "boolean" },
       line: { type: "string" },
       trials: { type: "string" },
       "repair-file": { type: "string" },
@@ -266,6 +281,25 @@ async function main() {
   root = workspace(o.cwd || process.cwd());
   const [cmd, arg] = a;
   const index = projectIndex(root);
+  async function mission(args, options) {
+    controller = new AbortController();
+    const stop = () => controller?.abort();
+    process.on("SIGINT", stop);
+    try {
+      return await missions(root, args, options, {
+        say,
+        clean,
+        dim,
+        blue,
+        strong,
+        signal: controller.signal,
+      });
+    } finally {
+      controller = null;
+      process.off("SIGINT", stop);
+    }
+  }
+  if (cmd === "mission") return mission(a.slice(1), o);
   async function arena(args, options) {
     controller = new AbortController();
     const stop = () => controller?.abort();
@@ -533,6 +567,8 @@ async function main() {
         );
       else if (name === "/locate")
         say(clean(await index.map(arg)) || "No matches");
+      else if (name === "/mission")
+        await mission(rest, { ...o, model: [model] });
       else if (name === "/arena")
         await arena(rest, { ...o, model: [model, model] });
       else if (name === "/mode") {

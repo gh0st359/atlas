@@ -370,3 +370,26 @@ export async function candidateTurn(
     approve: async () => false,
   });
 }
+
+// A mission stage has its own conversation. Parents pass selected outputs
+// explicitly. Research stages cannot start servers or delegate recursively.
+export async function study(
+  root,
+  { prompt, model, budget, steps, signal, emit, reasoning = "off" },
+) {
+  const session = fresh(root);
+  session.messages.push({ role: "user", text: prompt });
+  return loop({
+    session,
+    mode: "plan",
+    worker: true,
+    provider: lookup(model),
+    emit,
+    budget,
+    steps,
+    signal,
+    reasoning,
+    skills: skills(root),
+    approve: async () => false,
+  });
+}
