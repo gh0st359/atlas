@@ -198,6 +198,19 @@ try {
   // Activity hides the sidebar on compact displays.
   await button("Close activity").click();
   await button("Arena").click();
+  await page
+    .getByLabel("Arena task")
+    .fill("Write a welcome file for later verification.");
+  await button("Run Arena").click();
+  await page.getByText("Verify staged patch", { exact: true }).click();
+  await page.getByLabel("Check staged patch").fill("node verify.cjs");
+  await page.getByRole("checkbox", { name: /I trust/ }).check();
+  await button("Run checks").click();
+  await page.getByText("Candidate 2", { exact: true }).waitFor();
+  await page.getByText("1 passed", { exact: true }).waitFor();
+  await shot("verified");
+  assert.equal(fs.existsSync(path.join(root, "hello.txt")), false);
+  await button("New run").click();
   await button("Local repair").click();
   fs.writeFileSync(
     path.join(root, "batches.cjs"),

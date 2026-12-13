@@ -1,4 +1,10 @@
-import { compete, review, history, applyCandidate } from "../src/arena.js";
+import {
+  verifyCandidate,
+  compete,
+  review,
+  history,
+  applyCandidate,
+} from "../src/arena.js";
 import { catalog } from "../src/models.js";
 
 export async function arenaCLI(
@@ -52,6 +58,8 @@ export async function arenaCLI(
               "s",
           ),
       );
+      if (lane.verification)
+        print("     Repeated checks · " + lane.verification.check);
       if (lane.reduced) say(blue("     Smaller patch verified"));
       if (lane.error) print("     " + lane.error);
       if (full) {
@@ -102,6 +110,8 @@ export async function arenaCLI(
     throw Error(
       'Usage: atlas arena "task" [-m provider/model ...] [--check "npm test"] [--repairs 1]',
     );
+  if (op === "verify" && (!num || !ref || !o.check?.trim()))
+    throw Error('Usage: atlas arena verify ID N --check "node --test"');
   const models = o.model || [catalog().selected, catalog().selected];
   const repair = o["repair-file"]
     ? {
@@ -120,6 +130,10 @@ export async function arenaCLI(
       "Run this command on the baseline and generated code with your account permissions?\n" +
         o.check,
     );
+    if (op === "verify")
+      print(
+        "Runs the baseline and staged patch twice each, in separate copies.",
+      );
     if (repair)
       print(
         "Local repair can run up to " +
@@ -128,6 +142,18 @@ export async function arenaCLI(
       );
     if (!/^y(es)?$/i.test(await ask("Allow checks and retries? [y/N] ")))
       return;
+  }
+  if (op === "verify") {
+    const result = await verifyCandidate(root, resolve(), Number(num), {
+      check: o.check,
+      trusted: true,
+      signal,
+    });
+    if (o.json) json(result);
+    else summary(result, true);
+    if (result.lanes.find((l) => l.number === Number(num)).status !== "passed")
+      process.exitCode = 2;
+    return;
   }
   const count = models.length + (repair ? 1 : 0);
   if (!o.json)

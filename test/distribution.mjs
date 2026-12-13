@@ -71,6 +71,27 @@ try {
     process.arch,
     version,
   );
+  fs.writeFileSync(
+    path.join(project, "meter.ts"),
+    "export function countUnits(n:number){return n+1}\n",
+  );
+  const symbol = JSON.parse(cli("code", "inspect", "meter.ts:1:17", "--json"));
+  assert.match(symbol.signature, /countUnits/);
+  const goal = "Track the countUnits call sites";
+  const queued = JSON.parse(
+    cli("mission", "queue", goal, "--workflow", "health", "--json"),
+  );
+  cli("mission", "worker", "--once", "--json");
+  const done = JSON.parse(cli("mission", "show", queued.id, "--json"));
+  assert.equal(done.status, "done");
+  assert.equal(done.spent, 0);
+  assert.equal(
+    JSON.parse(cli("recall", goal, "--json")).matches[0].id,
+    done.session,
+  );
+  console.log(
+    "Compiler worker, queued local diagnostics and history search passed.",
+  );
   const { connect, lookup, disconnect } = await packaged("models");
   const { reveal } = await packaged("credentials");
   connect({ id, model: "sample", baseUrl: endpoint, key });

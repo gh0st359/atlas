@@ -568,6 +568,127 @@ export async function compete(
   }
 }
 
+// A later verification is a foreground, explicitly authorized operation.
+// Pin the complete included source tree, not just the files in the patch.
+function fingerprint(root) {
+  const budget = { left: 50000 };
+  const names = [...walk(root, "", budget)].sort();
+  if (budget.left <= 0 || names.length > 18000)
+    throw Error("Workspace exceeds Arena snapshot limits.");
+  let bytes = 0;
+  return hash(
+    JSON.stringify(
+      names.map((name) => {
+        const file = resolveFile(root, name);
+        bytes += fs.statSync(file).size;
+        if (bytes > 192 * 1024 ** 2)
+          throw Error("Workspace exceeds Arena snapshot limits.");
+        return [name, hash(fs.readFileSync(file))];
+      }),
+    ),
+  );
+}
+export async function verifyCandidate(
+  root,
+  id,
+  number,
+  { check, trusted, signal = new AbortController().signal },
+) {
+  if (trusted !== true || !check?.trim())
+    throw Error("Authorize a verification command first.");
+  check = check.trim();
+  const release = await lock.lock(location(root, id), { stale: 60000 });
+  let area;
+  try {
+    signal.throwIfAborted();
+    const data = get(root, id);
+    const lane = data.lanes.find((l) => l.number === number);
+    if (
+      !data.finished ||
+      data.check ||
+      data.applied ||
+      !lane?.edits.length ||
+      (lane.status !== "ready" && !lane.verification)
+    )
+      throw Error(
+        "Select an unapplied candidate originally created without a check.",
+      );
+    if (lane.edits.some((e) => namedInput(check, e.name)))
+      throw Error(
+        "The patch changes an input named in the verification command. Choose an independent checker.",
+      );
+    area = fs.realpathSync(
+      fs.mkdtempSync(path.join(os.tmpdir(), "atlas-check-")),
+    );
+    const rel = path.relative(root, area);
+    if (!rel.startsWith(".." + path.sep) && !path.isAbsolute(rel))
+      throw Error(
+        "Choose a narrower workspace outside the temporary directory root.",
+      );
+    const base = path.join(area, "source");
+    fs.mkdirSync(base);
+    await snapshot(root, base, signal);
+    for (const edit of lane.edits)
+      if (
+        read(base, edit.name, true) !== edit.before ||
+        read(root, edit.name, true) !== edit.before
+      )
+        throw Error(
+          "File changed since the candidate was staged: " + edit.name,
+        );
+    const source = fingerprint(base);
+    const checks = [];
+    for (let i = 1; i <= 2; i++) {
+      for (const [label, edits] of [
+        ["Baseline", []],
+        ["Candidate", lane.edits],
+      ]) {
+        signal.throwIfAborted();
+        const result = await checkCopy(
+          base,
+          path.join(area, "copy-" + checks.length),
+          check,
+          signal,
+          edits,
+        );
+        checks.push({ ...result, label: label + " " + i });
+      }
+    }
+    signal.throwIfAborted();
+    const unstable =
+      checks[0].passed !== checks[2].passed ||
+      checks[1].passed !== checks[3].passed;
+    const passed = !unstable && checks[1].passed && checks[3].passed;
+    lane.verification = {
+      source,
+      check,
+      at: Date.now(),
+      unstable,
+      baselinePassed: checks[0].passed,
+    };
+    lane.checks = checks;
+    lane.status = passed ? "passed" : "failed";
+    lane.error = unstable
+      ? "Inconsistent check results. Inspect the four logs."
+      : passed
+        ? undefined
+        : "The candidate failed verification.";
+    store(data);
+    return view(data);
+  } finally {
+    try {
+      if (area)
+        await fs.promises.rm(area, {
+          recursive: true,
+          force: true,
+          maxRetries: 3,
+        });
+    } finally {
+      await release();
+    }
+  }
+}
+
 export async function applyCandidate(root, id, number) {
   const file = location(root, id);
   const release = await lock.lock(file);
@@ -581,13 +702,19 @@ export async function applyCandidate(root, id, number) {
       throw Error(
         "Only completed candidates with a patch and no failed checks can be applied.",
       );
+    if (lane.verification && fingerprint(root) !== lane.verification.source)
+      throw Error(
+        "Workspace changed after verification. Run the checks again.",
+      );
     const session = fresh(root);
     session.title = "Arena · " + data.prompt.slice(0, 60);
     if (!lane.local) session.model = lane.model;
     session.workerTokens = data.lanes.reduce((n, l) => n + l.tokens, 0);
-    const evidence = data.check
-      ? "Passed " + data.check
-      : "No verification command was supplied.";
+    const evidence = lane.verification
+      ? "Passed twice · " + lane.verification.check
+      : data.check
+        ? "Passed " + data.check
+        : "No verification command was supplied.";
     session.messages.push(
       { role: "user", text: data.prompt },
       {

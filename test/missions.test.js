@@ -117,3 +117,64 @@ test("an exhausted budget prevents dependent stages from starting model calls", 
   assert.equal(job.status, "failed");
   assert.match(job.stages[2].error, /budget/);
 });
+test("staged changes require explicit checks, preserve evidence, block failing or stale applies and support offline CLI verification", async () => {
+  const { verifyCandidate, applyCandidate } = await import("../src/arena.js");
+  const { execFileSync } = await import("node:child_process");
+  const { undo } = await import("../src/files.js");
+  const j = await executeMission(
+    root,
+    add("Verify later", { workflow: "implement" }).id,
+  );
+  const id = j.stages.at(-1).arena;
+  const check = "node check.cjs";
+  fs.writeFileSync(
+    path.join(root, "check.cjs"),
+    "const fs=require('node:fs');if(!fs.existsSync('result.txt')||fs.readFileSync('result.txt','utf8')!=='ok')process.exit(1)",
+  );
+  fs.writeFileSync(path.join(root, "fail.cjs"), "process.exit(1)");
+  await assert.rejects(verifyCandidate(root, id, 1, { check }), /Authorize/);
+  await assert.rejects(
+    verifyCandidate(root, id, 1, { check: "node result.txt", trusted: true }),
+    /input/,
+  );
+  const failed = await verifyCandidate(root, id, 1, {
+    check: "node fail.cjs",
+    trusted: true,
+  });
+  assert.equal(failed.lanes[0].status, "failed");
+  await assert.rejects(applyCandidate(root, id, 1), /failed checks/);
+  const args = [
+    "bin/atlas.js",
+    "arena",
+    "verify",
+    id,
+    "1",
+    "-C",
+    root,
+    "--check",
+    check,
+    "--json",
+  ];
+  assert.throws(
+    () => execFileSync(process.execPath, args, { stdio: "pipe" }),
+    /trust-check/,
+  );
+  const { lanes } = JSON.parse(
+    execFileSync(process.execPath, [...args, "--trust-check"], {
+      encoding: "utf8",
+    }),
+  );
+  assert.deepEqual(
+    lanes[0].checks.map((c) => c.passed),
+    [false, true, false, true],
+  );
+  assert.equal(lanes[0].status, "passed");
+  assert.equal(fs.existsSync(path.join(root, "result.txt")), false);
+  const other = path.join(root, "new.txt");
+  fs.writeFileSync(other, "unrelated change");
+  await assert.rejects(applyCandidate(root, id, 1), /Workspace changed/);
+  fs.unlinkSync(other);
+  const session = await applyCandidate(root, id, 1);
+  assert.equal(fs.readFileSync(path.join(root, "result.txt"), "utf8"), "ok");
+  await undo(session);
+});

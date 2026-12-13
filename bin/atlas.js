@@ -81,6 +81,7 @@ const help =
   "      --workflow NAME         investigate, review, implement or health\n" +
   "      --flow path.json        Custom workflow. See atlas mission workflows\n" +
   '  atlas arena "task"          Compare independent patches (-m repeatable)\n' +
+  '  atlas arena verify ID N     Test a staged patch twice (--check "node --test")\n' +
   "  atlas arena list            Show saved runs. Use show ID or apply ID N\n" +
   "  atlas code symbols [text]   Browse JavaScript and TypeScript symbols\n" +
   "  atlas code diagnostics      Report compiler issues (optional file)\n" +

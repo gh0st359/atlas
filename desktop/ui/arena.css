@@ -453,3 +453,26 @@
   color: var(--muted);
   margin: 6px 0 0;
 }
+
+.lateCheck {
+  margin: 0 0 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 16px;
+}
+.lateCheck summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+  font-weight: 550;
+}
+.lateCheck summary svg:last-child {
+  margin-left: auto;
+}
+.lateCheck[open] summary {
+  margin-bottom: 14px;
+}
+.lateCheck button {
+  margin: 10px 0 2px;
+}

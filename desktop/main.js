@@ -22,7 +22,13 @@ import { catalog, connect, disconnect, discover } from "../src/models.js";
 import { visible, run, totals, transcript } from "../src/agent.js";
 import { timeline, branch, previewRestore, recall } from "../src/timeline.js";
 import { undo, walk } from "../src/files.js";
-import { compete, history, review, applyCandidate } from "../src/arena.js";
+import {
+  verifyCandidate,
+  compete,
+  history,
+  review,
+  applyCandidate,
+} from "../src/arena.js";
 import { code, preview, acceptRename } from "../src/code.js";
 import {
   listMissions,
@@ -270,6 +276,20 @@ async function action(_, op, data) {
       return root ? history(root) : [];
     case "arena-review":
       return review(root, data);
+    case "arena-verify": {
+      if (!root || root !== data.root)
+        throw Error("Reopen the workspace first.");
+      active = new AbortController();
+      try {
+        return await verifyCandidate(root, data.id, data.number, {
+          check: data.check,
+          trusted: data.trusted,
+          signal: active.signal,
+        });
+      } finally {
+        active = null;
+      }
+    }
     case "arena-apply":
       session = await applyCandidate(root, data.id, data.number);
       break;

@@ -73,8 +73,55 @@ export function Unified({ patch }) {
     </div>
   );
 }
+function Verify({ lane, busy, onRun }) {
+  const [check, command] = useState(lane.verification?.check || ""),
+    [trusted, trust] = useState(false);
+  return (
+    <details className="lateCheck">
+      <summary>
+        <ShieldCheck />
+        {lane.verification ? "Run checks again" : "Verify staged patch"}
+        <ChevronDown />
+      </summary>
+      <div className="checkCommand">
+        <Terminal />
+        <input
+          disabled={busy}
+          aria-label="Check staged patch"
+          placeholder="e.g. node --test"
+          value={check}
+          onChange={(e) => {
+            command(e.target.value);
+            trust(false);
+          }}
+        />
+      </div>
+      <label className="authorize">
+        <input
+          type="checkbox"
+          disabled={busy}
+          checked={trusted}
+          onChange={(e) => trust(e.target.checked)}
+        />
+        I trust this command to run the original project and generated code
+        twice each, with my account permissions.
+      </label>
+      <button
+        className="outline"
+        disabled={busy || !check.trim() || !trusted}
+        onClick={() => {
+          trust(false);
+          onRun(check, trusted);
+        }}
+      >
+        {busy ? <LoaderCircle className="spin" /> : <Terminal />}Run checks
+      </button>
+    </details>
+  );
+}
+
 function Details({ lane, data }) {
-  const [tab, pick] = useState("Changes");
+  const [tab, pick] = useState(lane.verification ? "Checks" : "Changes");
   const tabs = [
     ["Changes", FileDiff, lane.edits.length],
     ["Checks", Terminal, lane.checks.length],
@@ -154,9 +201,9 @@ function Details({ lane, data }) {
       )}
       {tab === "Checks" && (
         <>
-          {data.check ? (
+          {data.check || lane.verification ? (
             <>
-              <pre>$ {data.check}</pre>
+              <pre>$ {lane.verification?.check || data.check}</pre>
               {data.baseline && check(data.baseline, "Baseline", -1)}
               {lane.checks.map((v, i) =>
                 check(v, v.label || "Attempt " + (i + 1), i),
@@ -295,6 +342,28 @@ export function Arena({
     warn("");
     expand(false);
     allow(false);
+  }
+  async function verify(check, trusted) {
+    if (busy) return;
+    wait(true);
+    ask(false);
+    warn("");
+    phase("checking");
+    try {
+      set(
+        await api.call("arena-verify", {
+          root: d.root,
+          id: run.id,
+          number: lane.number,
+          check,
+          trusted,
+        }),
+      );
+    } catch (e) {
+      warn(e.message.replace(/^.*?Error: /, ""));
+    } finally {
+      wait(false);
+    }
   }
   async function start() {
     if (!d.root) return show("Workspace");
@@ -698,7 +767,7 @@ export function Arena({
                     <span>{commas(run.snapshot.count)} source files</span>
                   </>
                 )}
-                {run.check && (
+                {(run.check || run.lanes.some((l) => l.verification)) && (
                   <>
                     <i />
                     <span>{count} passed</span>
@@ -769,7 +838,8 @@ export function Arena({
                   <ShieldCheck />
                   Apply {lane.edits.length} file{" "}
                   {lane.edits.length === 1 ? "change" : "changes"} from{" "}
-                  {lane.strategy}?{!run.check && " No checks were run."}
+                  {lane.strategy}?
+                  {!run.check && !lane.verification && " No checks were run."}
                   <span />
                   <button onClick={() => ask(false)}>Cancel</button>
                   <button
@@ -786,7 +856,22 @@ export function Arena({
                   </button>
                 </div>
               )}
-              <Details key={run.id + selected} lane={lane} data={run} />
+              {!run.check &&
+                !run.applied &&
+                run.finished &&
+                (lane.status === "ready" || lane.verification) && (
+                  <Verify
+                    key={run.id + "-verify-" + selected}
+                    lane={lane}
+                    busy={busy}
+                    onRun={verify}
+                  />
+                )}
+              <Details
+                key={run.id + selected + (lane.verification?.at || "")}
+                lane={lane}
+                data={run}
+              />
             </>
           )}
         </section>
