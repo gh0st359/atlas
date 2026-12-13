@@ -221,7 +221,9 @@ function Models({ data, act, close }) {
           ? "Uses your AWS credential chain and region."
           : id === "lmstudio" || id === "ollama"
             ? "Start your local server and use its installed model ID."
-            : "Keys are saved locally in plain text. Environment variables take precedence."}
+            : p?.legacy
+              ? "Legacy plaintext key. Enter it again to use secure storage."
+              : "Uses your OS credential store or ATLAS_VAULT_KEY. Provider environment variables take precedence."}
       </small>
       <div className="actions">
         {(p?.stored || p?.name === id) && (

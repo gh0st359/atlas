@@ -50,5 +50,8 @@
   "private": true,
   "license": "UNLICENSED",
   "author": "gh0st359",
-  "main": "desktop/main.js"
+  "main": "desktop/main.js",
+  "optionalDependencies": {
+    "@napi-rs/keyring": "2.1.2"
+  }
 }

@@ -1,3 +1,4 @@
+import { protect, reveal, forget } from "./credentials.js";
 import { config, configure } from "./store.js";
 
 // Catalog entries are hints for offline setup. A model ID is never restricted to this list.
@@ -133,9 +134,11 @@ export function registry(c = config()) {
     result.set(id, { name: id, api: "chat", ...spec, id });
   }
   for (const p of result.values()) {
-    p.key = process.env[p.env] || c.keys[p.id];
+    p.key = p.env ? process.env[p.env] : undefined;
+    p.secret = c.keys[p.id];
     p.ready =
       !!p.key ||
+      !!p.secret ||
       !!p.keyless ||
       (p.api === "bedrock" &&
         !!(
@@ -163,6 +166,7 @@ export function catalog() {
       api,
       env,
       stored: !!c.keys[id],
+      legacy: typeof c.keys[id] === "string",
     }),
   );
   const first = providers.find((p) => p.ready);
@@ -185,7 +189,7 @@ export function lookup(id) {
     throw Error("Use provider/model. Run atlas models for options.");
   if (!p.ready && !["ollama", "lmstudio", "bedrock"].includes(provider))
     throw Error("Set " + p.env + " or connect " + p.name + " in Settings.");
-  return { ...p, model };
+  return reveal({ ...p, model });
 }
 export function connect({ id, model, key, baseUrl, api = "chat" }) {
   if (
@@ -217,12 +221,33 @@ export function connect({ id, model, key, baseUrl, api = "chat" }) {
         env: id.toUpperCase() + "_API_KEY",
         keyless: !key?.trim(),
       };
-    if (key?.trim()) c.keys[id] = key.trim();
+    if (key?.trim()) {
+      const url = baseUrl ? c.providers[id].baseUrl : p.baseUrl;
+      const record = protect(id, url, key.trim());
+      if (record.store !== "keychain") forget(id, url, c.keys[id]);
+      c.keys[id] = record;
+    }
     c.model = id + "/" + model.trim();
   });
 }
-export function disconnect(id) {
+export function migrate() {
+  const providers = registry(),
+    moved = [];
   configure((c) => {
+    for (const [id, value] of Object.entries(c.keys)) {
+      if (typeof value === "string" && providers.has(id)) {
+        c.keys[id] = protect(id, providers.get(id).baseUrl, value);
+        moved.push(id);
+      }
+    }
+  });
+  return moved;
+}
+export function disconnect(id) {
+  const provider = registry().get(id);
+  if (!provider) throw Error("Unknown provider");
+  configure((c) => {
+    forget(id, provider.baseUrl, c.keys[id]);
     delete c.keys[id];
     delete c.providers[id];
     if (c.model?.startsWith(id + "/")) delete c.model;
@@ -241,6 +266,7 @@ export function headers(p) {
 export async function discover(id) {
   const p = registry().get(id);
   if (!p?.baseUrl) throw Error("Enter the model ID manually.");
+  reveal(p);
   const res = await fetch(p.baseUrl + "/models", {
     headers: headers(p),
     signal: AbortSignal.timeout(15000),

@@ -6,6 +6,7 @@ import { createInterface } from "node:readline/promises";
 import { Writable } from "node:stream";
 import { stdin, stdout, stderr } from "node:process";
 import {
+  migrate,
   catalog,
   registry,
   connect,
@@ -57,6 +58,7 @@ const help =
   "\n" +
   "  atlas                       Start an interactive session\n" +
   '  atlas "task"                Run once (also accepts stdin)\n' +
+  "  atlas secure                Migrate existing plaintext API keys\n" +
   "  atlas login [provider]      Connect a provider or custom endpoint\n" +
   "  atlas models [provider]     List model IDs (--refresh to discover)\n" +
   '  atlas arena "task"          Compare independent patches (-m repeatable)\n' +
@@ -271,6 +273,8 @@ async function main() {
         : clean(await index.map(query)) || "No matches",
     );
   }
+  if (cmd === "secure")
+    return say("Migrated " + migrate().length + " credentials.");
   if (cmd === "models") {
     if (o.refresh) {
       if (!arg) throw Error("Specify a provider");
@@ -426,6 +430,8 @@ async function main() {
   if (prompt) return send(prompt);
   if (!rl) return say(help);
   remember(root);
+  if (catalog().providers.some((p) => p.legacy))
+    say(dim("  Legacy plaintext keys detected · run atlas secure"));
   say(
     "\n" +
       blue("  ◢◤") +

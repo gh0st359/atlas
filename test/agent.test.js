@@ -6,6 +6,7 @@ import path from "node:path";
 import http from "node:http";
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "atlas-"));
 const root = fs.realpathSync(dir);
+process.env.ATLAS_VAULT_KEY = "synthetic-ephemeral-test-key";
 process.env.ATLAS_HOME = path.join(root, ".data");
 const { fresh, open, fork, sessions, persist, exclusive, configure } =
   await import("../src/store.js");
@@ -372,4 +373,22 @@ test("ranked retrieval finds definitions and refreshes after changes", async () 
   );
   idx.invalidate();
   assert.match(await idx.map("calculate total"), /calculateTotal:1/);
+});
+test("vault binds keys to their provider and rejects incorrect passphrases", async () => {
+  const { migrate, catalog } = await import("../src/models.js");
+  const { config } = await import("../src/store.js");
+  configure((c) => (c.keys.anthropic = "synthetic-legacy-secret"));
+  assert.deepEqual(migrate(), ["anthropic"]);
+  assert.ok(!JSON.stringify(config()).includes("synthetic-legacy-secret"));
+  assert.ok(!JSON.stringify(catalog()).includes("synthetic-legacy-secret"));
+  assert.equal(lookup("anthropic/test").key, "synthetic-legacy-secret");
+  const pass = process.env.ATLAS_VAULT_KEY;
+  try {
+    process.env.ATLAS_VAULT_KEY = "incorrect-secret-value";
+    assert.throws(() => lookup(model), /unlock/);
+  } finally {
+    process.env.ATLAS_VAULT_KEY = pass;
+  }
+  configure((c) => (c.keys.openai = c.keys.anthropic));
+  assert.throws(() => lookup("openai/test"), /unlock/);
 });
