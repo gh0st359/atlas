@@ -1,0 +1,7 @@
+{
+  "steps": [
+    { "action": "fill", "target": "Name", "value": "Atlas" },
+    { "action": "click", "target": "Preview" },
+    { "action": "expect", "target": "Welcome Atlas" }
+  ]
+}

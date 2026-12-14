@@ -81,6 +81,7 @@ const help =
   "  atlas mind add|list|find|pin|forget|embed   Workspace knowledge\n" +
   "  atlas route set quick provider/model    Also deep, code, vision, fallback\n" +
   "  atlas route test TASK       Preview routing. Use -m auto to enable\n" +
+  "  atlas browse URL            Capture a page (--device phone, --flow file.json, --compare ID)\n" +
   "  atlas worker start          Watch this folder in the background. Also status, watch, unwatch, stop\n" +
   "  atlas usage                 Model tokens, errors, latency and estimated cost\n" +
   "  atlas secure                Migrate existing plaintext API keys\n" +
@@ -294,6 +295,8 @@ async function main() {
       ),
       minutes: { type: "string" },
       retries: { type: "string" },
+      device: { type: "string" },
+      compare: { type: "string" },
       once: { type: "boolean" },
       line: { type: "string" },
       trials: { type: "string" },
@@ -348,6 +351,34 @@ async function main() {
             pinned: !!f.pinned,
           })),
     );
+  }
+  if (cmd === "browse") {
+    const { browse, capture, captures } = await import("../src/browser.js");
+    if (!arg || arg === "list")
+      return reportData(
+        captures(root).map(({ id, title, device }) => ({ id, title, device })),
+      );
+    if (arg === "forget") {
+      capture(root, a[2], true);
+      return reportData({ removed: a[2] });
+    }
+    const steps = o.flow ? JSON.parse(read(root, o.flow)).steps : [];
+    if (!Array.isArray(steps))
+      throw Error("A browser flow needs a steps array");
+    const c = new AbortController();
+    const stop = () => c.abort();
+    process.once("SIGINT", stop);
+    try {
+      return reportData(
+        await browse(
+          root,
+          { url: arg, device: o.device, steps, compare: o.compare },
+          c.signal,
+        ),
+      );
+    } finally {
+      process.off("SIGINT", stop);
+    }
   }
   if (cmd === "worker") return reportData(await workerCommand(root, arg));
   if (cmd === "usage") return reportData(usage(root));

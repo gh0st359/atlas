@@ -1,6 +1,6 @@
 {
   "name": "@gh0st359/atlas",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Atlas • local-first agent for your workspace",
   "type": "module",
   "bin": {
@@ -33,6 +33,9 @@
     "ignore": "7.0.17",
     "marked": "18.4.1",
     "marked-terminal": "8.0.2",
+    "pixelmatch": "5.3.0",
+    "playwright-core": "1.66.0",
+    "pngjs": "7.0.0",
     "proper-lockfile": "4.1.2",
     "typescript": "5.9.3"
   },
@@ -42,7 +45,6 @@
     "electron": "42.11.18",
     "electron-builder": "26.18.0",
     "lucide-react": "1.91.0",
-    "playwright-core": "1.66.0",
     "prettier": "3.10.2",
     "react": "19.3.1",
     "react-dom": "19.3.1",

@@ -15,6 +15,12 @@ fs.writeFileSync(
   JSON.stringify({ recent: [root] }),
 );
 const server = http.createServer(async (req, res) => {
+  if (req.method === "GET") {
+    res.writeHead(200, { "content-type": "text/html" });
+    return res.end(
+      "<title>Travel plan</title><style>body{font:20px system-ui;padding:60px;background:#f5f9ff;color:#2b365d}h1{font-size:64px;letter-spacing:-3px}</style><small>Itinerary · Monday</small><h1>Lisbon</h1><p>09:30 &nbsp; Meet at the station</p><p>12:00 &nbsp; Lunch by the river</p><p>14:15 &nbsp; Visit the design museum</p>",
+    );
+  }
   let body = "";
   for await (const chunk of req) body += chunk;
   const done = JSON.parse(body).messages.at(-1).role === "tool";
@@ -76,6 +82,15 @@ try {
   };
   await page.locator("textarea").waitFor();
   await shot("home");
+  await button("Visual workspace").click();
+  await page
+    .getByLabel("Page URL")
+    .fill("http://127.0.0.1:" + server.address().port + "/brief");
+  await button("Capture").click();
+  await button("Attach to chat").waitFor();
+  await shot("browser");
+  await button("Attach to chat").click();
+  await page.locator(".screenChip").click();
   await button("Intelligence").click();
   await page
     .getByLabel("Memory text")

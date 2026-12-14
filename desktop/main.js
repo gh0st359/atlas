@@ -6,7 +6,14 @@ import {
   setRoutes,
   updateKnowledge,
 } from "../src/intelligence.js";
-import { app, BrowserWindow, ipcMain, dialog, Menu } from "electron";
+import {
+  app,
+  BrowserWindow,
+  desktopCapturer,
+  ipcMain,
+  dialog,
+  Menu,
+} from "electron";
 import path from "node:path";
 import fs from "node:fs";
 import { randomUUID } from "node:crypto";
@@ -178,6 +185,52 @@ async function action(_, op, data) {
   }
   if (active) throw Error("Stop the active task first.");
   switch (op) {
+    case "capture-windows": {
+      const sources = await desktopCapturer.getSources({
+        types: ["window"],
+        thumbnailSize: { width: 0, height: 0 },
+      });
+      return sources
+        .filter((s) => s.name && s.name !== "Atlas")
+        .map(({ id, name }) => ({ id, name }));
+    }
+    case "capture-window": {
+      const sources = await desktopCapturer.getSources({
+        types: ["window"],
+        thumbnailSize: { width: 1440, height: 960 },
+      });
+      const target = sources.find(
+        (s) => s.id === data.id && s.name === data.name,
+      );
+      if (!target || target.thumbnail.isEmpty())
+        throw Error(
+          "Window changed or screen recording permission unavailable.",
+        );
+      return target.thumbnail.toDataURL();
+    }
+    case "browser": {
+      if (!root || root !== data.root) throw Error("Reopen the folder first.");
+      const { captures, capture, browse } = await import("../src/browser.js");
+      if (data.remove) capture(root, data.remove, true);
+      let id = data.id;
+      if (data.run) {
+        active = new AbortController();
+        try {
+          id = (await browse(root, data.run, active.signal)).id;
+        } finally {
+          active = null;
+        }
+      }
+      return {
+        rows: captures(root).map(({ id, title, url, device }) => ({
+          id,
+          title,
+          url,
+          device,
+        })),
+        item: id ? capture(root, id) : null,
+      };
+    }
     case "intelligence":
       if (!root || root !== data.root) throw Error("Open the workspace first");
       if (data.action) await updateKnowledge(root, data);
@@ -359,6 +412,7 @@ async function action(_, op, data) {
           mode: data.mode,
           model: data.model,
           files: data.files,
+          screen: data.screen,
           reasoning: config().reasoning,
           signal: active.signal,
           emit,

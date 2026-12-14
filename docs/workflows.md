@@ -150,3 +150,13 @@ atlas skill run review-invoices "Review the partial refund calculation"
 ```
 
 The personal copy lives at `~/.atlas/skills/review-invoices/SKILL.md`. It is available across workspaces. Save refuses existing names. Workspace skills under `.agents/skills` take precedence at load time. Check `atlas skill list` and `atlas skill show NAME` in the destination project. Use **Search → Use skill** or `/skill NAME TASK` to attach a skill’s text to a specific turn. Skills provide instructions and cannot grant permissions.
+
+## See a page or a window
+
+In **Visual workspace**, type a URL. Choose a viewport, add optional steps, then select **Capture**. Inspect the page, its text, horizontal overflow, missing image descriptions and page errors. **History** holds local captures. Select an earlier capture of the same size as a comparison to see changed pixels. **Window** lists windows the operating system lets Atlas capture. Review a still image and select **Attach to chat** before sending it to a vision model. Window capture depends on screen recording permissions and the desktop environment.
+
+![Desktop preview of a travel plan before sending to a model](browser.png)
+
+Install a current Chrome, Chromium or Edge, or set `ATLAS_BROWSER` to a sandbox-capable Chromium executable. In a terminal, run `atlas browse https://example.org --device phone`. Add `--compare ID` for a stored baseline. Use `atlas browse list` and `atlas browse forget ID`. For a trusted test page with a field labelled Name and a Preview button, supply `--flow examples/browser.json` using [this example](../examples/browser.json). Target visible text, field labels for fill, or a CSS selector prefixed with `css:`. Steps support click, fill, press, scroll and expect. Command execution is immediate when you run a flow.
+
+Atlas creates a new browser profile per run, blocks service workers and WebSockets, and filters browser requests to the selected origin. External fonts, embedded media, third-party APIs and some sites may fail. This is a browser testing tool, not network isolation. Clicks and fills can change real accounts and submit data. Avoid secrets. URLs, visible page text, diagnostics, action targets and PNG screenshots can contain private information. They stay under `~/.atlas/captures` until removed. In chat, a browser action asks for approval even in Edit mode. Page text goes to the selected model. The approval shows if a screenshot will be included as well. Deleting a capture leaves earlier conversation records intact.

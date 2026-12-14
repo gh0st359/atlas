@@ -100,3 +100,41 @@
 .studio .spacer {
   flex: 1;
 }
+
+.pageShot {
+  display: block;
+  max-width: 100%;
+  max-height: 65vh;
+  margin: 20px auto;
+  box-shadow: 0 2px 14px var(--shadow);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.webStep {
+  margin-top: 12px;
+}
+.studio select {
+  max-width: 210px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--bg);
+}
+.webHistory {
+  border-bottom: 1px solid var(--line);
+  gap: 8px;
+  padding: 7px;
+}
+.webHistory button:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.screenChip img {
+  height: 32px;
+  border-radius: 5px;
+}
+.screenChip {
+  font-size: 12px;
+  color: var(--accent);
+  gap: 9px;
+}

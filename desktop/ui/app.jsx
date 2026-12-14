@@ -43,7 +43,9 @@ import {
   CodeXml,
   Workflow,
   Brain,
+  Camera,
 } from "lucide-react";
+import { Browser } from "./browser";
 import { Intelligence } from "./intelligence";
 import { Missions } from "./missions";
 import { Code } from "./code";
@@ -198,6 +200,7 @@ function App() {
     [status, update] = useState(""),
     [tool, log] = useState(""),
     [output, print] = useState("");
+  const [screen, screenshot] = useState(null);
   const [auto, useAuto] = useState(false);
   const [view, changeView] = useState(""),
     [queued, queue] = useState(0);
@@ -239,6 +242,7 @@ function App() {
         ) {
           if (op !== "workspace") navigate("");
           attach([]);
+          screenshot(null);
           if (op !== "workspace") type("");
           push([]);
           inspect(false);
@@ -298,7 +302,7 @@ function App() {
         if (panel) show("");
         else if (menu) pop("");
         else if (busy) act("stop");
-        else if (view) navigate("");
+        else if (view && !busy) navigate("");
         else inspect(false);
       }
       if ((e.metaKey || e.ctrlKey) && !busy && !panel) {
@@ -357,13 +361,17 @@ function App() {
     pop("");
     const result = await act("send", {
       prompt: task,
+      screen,
       files,
       mode,
       model: auto ? "auto" : d.selected,
     });
     if (!result || result.session.messages.length === s.messages.length)
       type(task);
-    else attach([]);
+    else {
+      attach([]);
+      screenshot(null);
+    }
     push([]);
     write("");
     log("");
@@ -375,6 +383,12 @@ function App() {
     focus();
   }
   const commands = [
+    {
+      icon: Camera,
+      name: "Visual workspace",
+      detail: "Browser and window captures",
+      action: () => navigate("browser"),
+    },
     {
       icon: Brain,
       name: "Intelligence",
@@ -529,6 +543,14 @@ function App() {
               <Brain />
               Intelligence
             </button>
+            <button
+              disabled={busy}
+              className={view === "browser" ? "on" : ""}
+              onClick={() => navigate("browser")}
+            >
+              <Camera />
+              Visual workspace
+            </button>
             <button disabled={busy} onClick={() => show("Search")}>
               <Search />
               Search<kbd>{key} K</kbd>
@@ -564,7 +586,18 @@ function App() {
           </footer>
         </aside>
       )}
-      {view === "intelligence" ? (
+      {view === "browser" ? (
+        <Browser
+          key={d.root}
+          {...{ d, show, wait, busy, side, toggle }}
+          close={() => navigate("")}
+          attach={(image) => {
+            screenshot(image);
+            navigate("");
+            focus();
+          }}
+        />
+      ) : view === "intelligence" ? (
         <Intelligence
           key={d.root}
           {...{ d, act, side, toggle, error, auto, useAuto }}
@@ -713,6 +746,16 @@ function App() {
                 </div>
               ) : (
                 <div className="composer">
+                  {screen && (
+                    <button
+                      className="screenChip"
+                      onClick={() => screenshot(null)}
+                    >
+                      <img src={screen} alt="Screenshot" />
+                      Screenshot · sent with your next message
+                      <X />
+                    </button>
+                  )}
                   {files.length > 0 && (
                     <div className="chips">
                       {files.map((f) => (
