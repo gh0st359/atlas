@@ -237,6 +237,12 @@ function App() {
     try {
       const result = await api.call(op, data);
       if (result) {
+        // The saved transcript includes this turn. Drop the transient copy in
+        // the same React update so it never renders alongside the saved one.
+        if (op === "send") {
+          push([]);
+          write("");
+        }
         set(result);
         if (
           [

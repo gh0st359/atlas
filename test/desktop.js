@@ -168,10 +168,27 @@ try {
   await button("Send").click();
   await button("Allow once").waitFor();
   await shot("permit");
+  await page.evaluate(() => {
+    window.extraReplies = false;
+    const observer = new MutationObserver(() => {
+      if (document.querySelectorAll("article:not(.partial)").length > 1)
+        window.extraReplies = true;
+    });
+    observer.observe(document.body, { subtree: true, childList: true });
+    window.monitor = observer;
+  });
   await button("Allow once").click();
   await page.locator("article").waitFor();
   await button("Toggle activity").click();
   await shot("result");
+  assert.equal(
+    await page.evaluate(() => {
+      window.monitor.disconnect();
+      return window.extraReplies;
+    }),
+    false,
+  );
+  assert.equal(await page.locator("article").count(), 1);
   assert.equal(
     fs.readFileSync(path.join(root, "hello.txt"), "utf8"),
     "Welcome to Atlas",
