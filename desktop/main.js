@@ -143,8 +143,18 @@ async function action(_, op, data) {
         job: data.id ? mission(root, data.id) : null,
       };
     if (op === "missions-add") {
-      const { prompt, workflow, models, every, runs, steps, tokens, delay } =
-        data;
+      const {
+        prompt,
+        workflow,
+        models,
+        every,
+        runs,
+        steps,
+        tokens,
+        delay,
+        minutes,
+        retries,
+      } = data;
       const job = enqueue(root, {
         prompt,
         workflow,
@@ -154,6 +164,8 @@ async function action(_, op, data) {
         steps,
         tokens,
         delay,
+        minutes,
+        retries,
       });
       setImmediate(tick);
       return job;

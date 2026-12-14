@@ -415,3 +415,37 @@
   margin-top: 6px;
   font: 13px/1.6 Mono;
 }
+
+.flowGraph {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 18px 0;
+}
+.flowGraph > svg {
+  color: var(--muted);
+  width: 13px;
+}
+.flowGraph > div {
+  display: grid;
+  gap: 5px;
+}
+.flowGraph button {
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  padding: 8px;
+  font-size: 12px;
+  max-width: 180px;
+  white-space: normal;
+}
+.flowGraph button.running {
+  background: var(--tint);
+  color: var(--accent);
+}
+.flowGraph button.done svg {
+  color: #25b483;
+}
+.flowGraph button.failed {
+  color: var(--alert);
+}

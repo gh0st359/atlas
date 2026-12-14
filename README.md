@@ -48,7 +48,7 @@ atlas -c "Add coverage for the edge cases you found. Run the relevant tests."
 
 ## Missions and code intelligence
 
-Trace a behavior, check related tests and have a second model challenge the findings. Open **Missions** or run the same workflow from your terminal. A mission can work in the background while you chat. The implementation workflow stages a patch in Arena for separate review and testing.
+Have a team compare quotes, prepare a report or trace a software issue. Choose **Build a team** to let Atlas assign specialists and check their findings. Open **Missions** or run the same workflow from your terminal. A mission can work in the background while you chat. The implementation workflow stages a patch in Arena for separate review and testing.
 
 ```sh
 atlas mission run "Trace the retry logic and identify missing tests" --workflow investigate

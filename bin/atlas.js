@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { workerCommand } from "../src/worker.js";
 import pkg from "../package.json" with { type: "json" };
 import {
   routes,
@@ -80,6 +81,7 @@ const help =
   "  atlas mind add|list|find|pin|forget|embed   Workspace knowledge\n" +
   "  atlas route set quick provider/model    Also deep, code, vision, fallback\n" +
   "  atlas route test TASK       Preview routing. Use -m auto to enable\n" +
+  "  atlas worker start          Watch this folder in the background. Also status, watch, unwatch, stop\n" +
   "  atlas usage                 Model tokens, errors, latency and estimated cost\n" +
   "  atlas secure                Migrate existing plaintext API keys\n" +
   "  atlas login [provider]      Connect a provider or custom endpoint\n" +
@@ -91,7 +93,7 @@ const help =
   '  atlas mission queue "goal"  Schedule work (--after 5m --every 1d --runs 3)\n' +
   "  atlas mission worker        Process the current workspace queue (--once)\n" +
   "  atlas mission list          Also show, stop, resume, repeat, remove ID\n" +
-  "      --workflow NAME         investigate, review, implement or health\n" +
+  "      --workflow NAME         team, brief, investigate, review, implement or health\n" +
   "      --flow path.json        Custom workflow. See atlas mission workflows\n" +
   '  atlas arena "task"          Compare independent patches (-m repeatable)\n' +
   '  atlas arena verify ID N     Test a staged patch twice (--check "node --test")\n' +
@@ -290,6 +292,8 @@ async function main() {
           { type: "string" },
         ]),
       ),
+      minutes: { type: "string" },
+      retries: { type: "string" },
       once: { type: "boolean" },
       line: { type: "string" },
       trials: { type: "string" },
@@ -345,6 +349,7 @@ async function main() {
           })),
     );
   }
+  if (cmd === "worker") return reportData(await workerCommand(root, arg));
   if (cmd === "usage") return reportData(usage(root));
   if (cmd === "route") {
     if (arg === "test") return reportData(route("auto", a.slice(2).join(" ")));

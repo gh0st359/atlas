@@ -4,6 +4,21 @@
 
 The terminal and desktop share a local profile. Open the same workspace folder in each. A completed mission produces a session. A proposed implementation also produces an Arena run. Use the **mission ID** to manage work, the **Arena ID** to verify or apply a patch, and the **session ID** to continue a conversation. A unique prefix works on the CLI.
 
+## Let Atlas assemble a team
+
+In **Missions**, try **Decision brief** to compare proposals or **Build a team** to adapt the workflow to your goal. The coordinator designs two to four read-only research roles. Specialists use the Draft model, then a writer prepares the draft, a reviewer checks the claims, and a final editor revises it. Click any stage on the live diagram to inspect its work.
+
+```sh
+atlas mission queue "Compare the three proposals and recommend a supplier" --workflow team --minutes 25 --retries 1
+atlas worker start
+atlas worker status
+atlas mission guide MISSION_ID "Give delivery dates twice as much weight as price"
+```
+
+Guidance replaces prior guidance for stages that start afterward. The time limit applies per execution, default 60 minutes, maximum 1,440. The optional transient retry count applies to read-only research stages (0–3, default 0). Each retry may incur charges. Use `--workflow brief` for the fixed comparison workflow.
+
+**Background worker**. Start registers the current folder and starts one independent local process. Add or remove other folders with `atlas worker watch` or `atlas worker unwatch`. Run `atlas worker stop` to stop that process. Desktop can independently consume the selected folder’s queue. At most three watched folders run concurrently per CLI worker. The process can resume abandoned records after a 30-second lock timeout. Unfinished calls may run again. The watch list persists in your profile. The worker inherits credentials at startup. It does not install a login service or work while the host is asleep or offline. Run `atlas worker run` under a service manager for unattended restarts.
+
 ## Run a mission
 
 Start in a JavaScript or TypeScript workspace. This example uses local analysis and makes no model request.

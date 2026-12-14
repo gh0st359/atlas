@@ -35,6 +35,52 @@ const resolve = node(
   ["Trace", "Coverage", "Challenge"],
 );
 export const workflows = {
+  team: {
+    title: "Build a team",
+    description:
+      "Choose specialists for your goal, compare their findings and check the final answer.",
+    stages: [
+      node(
+        "Coordinator",
+        'Define 2 to 4 complementary research roles for the user goal. Respond only with JSON of the form {"roles":[{"name":"Evidence","task":"A specific read-only research assignment"}]}. Do not specify tools or providers.',
+      ),
+      node(
+        "Draft",
+        "Prepare a useful, complete deliverable based on the specialists’ work. Cite your sources. Do not claim to have saved files.",
+        ["Coordinator"],
+      ),
+      node(
+        "Verify",
+        "Independently check each important claim against the sources, note omissions and list concrete corrections.",
+        ["Draft"],
+      ),
+      node(
+        "Deliver",
+        "Produce the finished deliverable, revising the draft using supported corrections. Identify any missing information clearly.",
+        ["Draft", "Verify"],
+      ),
+    ],
+  },
+  brief: {
+    title: "Decision brief",
+    description:
+      "Compare options, costs and risks. Get a recommendation with sources.",
+    stages: [
+      node(
+        "Evidence",
+        "Read relevant documents. List the options, numerical evidence, dates and source locations.",
+      ),
+      node(
+        "Risks",
+        "Identify constraints, risks, missing terms and unknowns independently. Cite evidence.",
+      ),
+      node(
+        "Recommendation",
+        "Write a concise decision brief with a comparison table, sources, tradeoffs and a recommendation. Never invent missing numbers.",
+        ["Evidence", "Risks"],
+      ),
+    ],
+  },
   investigate: {
     title: "Investigate",
     description:
@@ -191,6 +237,50 @@ export function validateFlow(stages) {
     throw Error("Only one final patch stage is allowed");
   return checked;
 }
+function expandTeam(job, output) {
+  let roles;
+  try {
+    roles = JSON.parse(
+      output.replace(/^\s*```(?:json)?/i, "").replace(/```\s*$/, ""),
+    ).roles;
+  } catch {}
+  if (
+    !Array.isArray(roles) ||
+    roles.length < 2 ||
+    roles.length > 4 ||
+    roles.some(
+      (r) =>
+        typeof r?.name !== "string" ||
+        typeof r.task !== "string" ||
+        !r.task.trim() ||
+        r.task.length > 2000,
+    )
+  )
+    throw Error("Coordinator returned an invalid plan. Resume to try again.");
+  const draft = job.stages.find((s) => s.id === "Draft");
+  const additions = roles.map((r, i) => ({
+    ...node(
+      "Expert " +
+        (i + 1) +
+        " " +
+        r.name
+          .replace(/[^a-zA-Z0-9 -]/g, "")
+          .trim()
+          .slice(0, 24),
+      r.task,
+      ["Coordinator"],
+    ),
+    model: draft.model,
+    endpoint: draft.endpoint,
+    status: "waiting",
+    actions: [],
+    requests: 0,
+    tokens: 0,
+    expert: true,
+  }));
+  draft.needs = additions.map((s) => s.id);
+  job.stages.splice(1, 0, ...additions);
+}
 function integer(value, min, max, name) {
   if (!Number.isSafeInteger(value) || value < min || value > max)
     throw Error("Invalid " + name + " (" + min + "–" + max + ")");
@@ -214,12 +304,16 @@ export function enqueue(
     every = 0,
     runs = 1,
     series,
+    minutes = 60,
+    retries = 0,
   },
 ) {
   if (typeof prompt !== "string" || !prompt.trim() || prompt.length > 16000)
     throw Error("Describe the mission in up to 16,000 characters");
   if (!Array.isArray(models) || models.length > 12)
     throw Error("Invalid model list");
+  integer(minutes, 1, 1440, "minutes");
+  integer(retries, 0, 3, "retries");
   integer(steps, 1, 80, "step limit");
   integer(tokens, 1, 10000000, "token budget");
   integer(delay, 0, 31536000000, "delay in milliseconds");
@@ -227,6 +321,11 @@ export function enqueue(
   integer(every, runs > 1 ? 60000 : 0, 31536000000, "interval in milliseconds");
   if (!stages && !Object.hasOwn(workflows, workflow))
     throw Error("Unknown workflow");
+  if (series && workflow === "team")
+    stages = workflows.team.stages.map((s) => {
+      const prior = stages.find((t) => t.id === s.id);
+      return { ...s, model: prior.model, endpoint: prior.endpoint };
+    });
   const plan = validateFlow(stages ?? workflows[workflow].stages);
   let next = 0;
   for (const s of plan) {
@@ -253,6 +352,8 @@ export function enqueue(
     due: created + delay,
     every,
     remaining: runs - 1,
+    minutes,
+    retries,
     status: "queued",
     prompt: prompt.trim(),
     steps,
@@ -271,6 +372,15 @@ function claim(root, id) {
   } catch {
     throw Error("This mission has an active worker.");
   }
+}
+export function guide(root, id, text) {
+  const job = mission(root, id);
+  if (!["queued", "running", "stopped", "failed"].includes(job.status))
+    throw Error("Mission already finished.");
+  if (!text?.trim() || text.length > 3000)
+    throw Error("Enter up to 3,000 characters.");
+  save(filename(root, id) + ".guide", { text, time: Date.now() });
+  return "Updated guidance for stages that have not started.";
 }
 export function control(root, id, action) {
   const file = filename(root, id);
@@ -325,7 +435,7 @@ export function control(root, id, action) {
     if (action === "remove") {
       if (["queued", "running"].includes(job.status))
         throw Error("Stop the mission before deleting it.");
-      for (const suffix of [".meta", ".stop", ""])
+      for (const suffix of [".meta", ".stop", ".guide", ""])
         fs.rmSync(file + suffix, { force: true });
       return null;
     }
@@ -364,12 +474,20 @@ export async function executeMission(
   const checkStop = () => {
     if (fs.existsSync(stopFile)) controller.abort();
   };
+  let deadline;
   const timer = setInterval(checkStop, 300);
   try {
     const job = mission(root, id);
     if (job.status !== "queued" || job.due > Date.now())
       throw Error("Mission is not due");
     const budget = { spent: job.spent, limit: job.tokens };
+    deadline = setTimeout(
+      () => {
+        job.error = "Mission time limit reached.";
+        controller.abort();
+      },
+      (job.minutes || 60) * 60000,
+    );
     function update(stage) {
       job.spent = budget.spent;
       store(job);
@@ -387,6 +505,8 @@ export async function executeMission(
     checkStop();
     update();
     async function runStage(s) {
+      s.attempts = (s.attempts || 0) + 1;
+      delete s.error;
       s.status = "running";
       s.started = Date.now();
       s.activity = "Starting";
@@ -423,8 +543,14 @@ export async function executeMission(
           throw Error(
             "Provider changed since scheduling. Create a new mission.",
           );
+        const note = load(filename(root, id) + ".guide", null);
+        if (note) {
+          job.guidance = note;
+          s.guided = note.time;
+        }
         const prompt =
           job.prompt +
+          (note ? "\nAdditional user guidance:\n" + note.text : "") +
           "\n\nYour role: " +
           s.id +
           ". " +
@@ -483,12 +609,30 @@ export async function executeMission(
         abort.throwIfAborted();
         if (!s.output?.trim()) throw Error("Stage returned no result");
         s.output = clip(s.output, 48000);
+        if (
+          job.workflow === "team" &&
+          s.id === "Coordinator" &&
+          !job.stages.some((t) => t.expert)
+        )
+          expandTeam(job, s.output);
         s.status = "done";
         s.activity = "Complete";
       } catch (e) {
         s.status = abort.aborted ? "stopped" : "failed";
         s.error = clip(e.message, 1500);
-        s.activity = s.status;
+        if (
+          !abort.aborted &&
+          s.kind === "research" &&
+          s.attempts <= (job.retries || 0) &&
+          budget.spent < budget.limit &&
+          /offline|timed? ?out|unavailable|HTTP (429|5\d\d)|network|stream ended early|invalid plan|fetch failed/i.test(
+            s.error,
+          )
+        ) {
+          s.status = "waiting";
+          s.activity = "Retry scheduled";
+          await new Promise((resolve) => setTimeout(resolve, 500 * s.attempts));
+        } else s.activity = s.status;
       } finally {
         s.finished = Date.now();
         update(s);
@@ -551,6 +695,7 @@ export async function executeMission(
     update();
     return job;
   } finally {
+    clearTimeout(deadline);
     clearInterval(timer);
     release();
   }

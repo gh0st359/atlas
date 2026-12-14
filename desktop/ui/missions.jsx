@@ -1,3 +1,4 @@
+import { waves } from "../../src/waves.js";
 import React, { useState, useEffect, useRef } from "react";
 import { WorkPage } from "./code";
 import {
@@ -44,7 +45,9 @@ export function Missions(props) {
     [job, setJob] = useState(null),
     [pending, wait] = useState(false);
   const [goal, type] = useState(""),
-    [flow, setFlow] = useState("investigate"),
+    [flow, setFlow] = useState("brief"),
+    [minutes, setMinutes] = useState(60),
+    [retries, setRetries] = useState(0),
     [advanced, more] = useState(false),
     [roster, assign] = useState({}),
     [delay, after] = useState(0),
@@ -99,6 +102,8 @@ export function Missions(props) {
         root: d.root,
         prompt: goal,
         workflow: flow,
+        minutes,
+        retries,
         models,
         delay: delay * 60000,
         every,
@@ -304,6 +309,34 @@ export function Missions(props) {
                           />
                         </label>
                       </div>
+                      <div className="limits">
+                        <label>
+                          Minutes per run
+                          <input
+                            type="number"
+                            min="1"
+                            max="1440"
+                            value={minutes}
+                            onChange={(e) => setMinutes(+e.target.value)}
+                          />
+                        </label>
+                        <label>
+                          Transient retries
+                          <input
+                            type="number"
+                            min="0"
+                            max="3"
+                            value={retries}
+                            onChange={(e) => setRetries(+e.target.value)}
+                          />
+                        </label>
+                      </div>
+                      {flow === "team" && (
+                        <small>
+                          Specialists use the Draft model. The coordinator can
+                          add up to four read-only roles.
+                        </small>
+                      )}
                       {spec.stages.map((s) => (
                         <label key={s.id} className="stageModel">
                           <span>{s.id}</span>
@@ -366,6 +399,32 @@ export function Missions(props) {
                 {job.id.slice(0, 8)}
               </small>
               <h2 className="missionTitle">{job.prompt}</h2>
+              <div className="flowGraph">
+                {waves(job.stages).map((group, i) => (
+                  <React.Fragment key={i}>
+                    {i > 0 && <ArrowRight />}
+                    <div>
+                      {group.map((s) => (
+                        <button
+                          key={s.id}
+                          title={s.prompt}
+                          className={s.status}
+                          onClick={() => {
+                            const el = document.getElementById("stage-" + s.id);
+                            if (el) {
+                              el.open = true;
+                              el.scrollIntoView({ block: "nearest" });
+                            }
+                          }}
+                        >
+                          {icon(s.status)}
+                          {s.id}
+                        </button>
+                      ))}
+                    </div>
+                  </React.Fragment>
+                ))}
+              </div>
               <small>
                 {job.spent.toLocaleString()} tokens ·{" "}
                 {job.status === "queued"
@@ -436,6 +495,7 @@ export function Missions(props) {
               {job.stages.map((s) => (
                 <details
                   key={s.id}
+                  id={"stage-" + s.id}
                   className="missionStage"
                   open={s.status === "failed" || undefined}
                 >
@@ -448,7 +508,10 @@ export function Missions(props) {
                         {s.status === "running" ? s.activity : s.status}
                       </small>
                     </div>
-                    <small>{s.requests} calls</small>
+                    <small>
+                      {s.requests} calls
+                      {s.attempts > 1 ? " · " + s.attempts + " attempts" : ""}
+                    </small>
                     <ChevronDown size={14} />
                   </summary>
                   <div className="stageBody">

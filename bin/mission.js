@@ -1,6 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import {
   enqueue,
+  guide,
   executeMission,
   listMissions,
   control,
@@ -59,6 +60,10 @@ export async function missions(
     for (const [key, w] of Object.entries(workflows))
       say(blue(key.padEnd(15)) + w.description);
     return;
+  }
+  if (op === "guide") {
+    const message = guide(root, id(), argv.slice(2).join(" "));
+    return o.json ? json({ message }) : print(message);
   }
   if (op === "show") {
     const job = mission(root, id());
@@ -145,6 +150,8 @@ export async function missions(
     steps: Number(o.steps ?? 12),
     tokens: Number(o.tokens ?? 90000),
     delay: duration(o.after),
+    minutes: Number(o.minutes ?? 60),
+    retries: Number(o.retries ?? 0),
     every: duration(o.every),
     runs: Number(o.runs ?? 1),
   });
