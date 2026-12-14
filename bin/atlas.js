@@ -1,4 +1,13 @@
 #!/usr/bin/env node
+import pkg from "../package.json" with { type: "json" };
+import {
+  routes,
+  setRoutes,
+  route,
+  retrieve,
+  usage,
+  updateKnowledge,
+} from "../src/intelligence.js";
 import { parseArgs, stripVTControlCharacters } from "node:util";
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
@@ -68,6 +77,10 @@ const help =
   "\n" +
   "  atlas                       Start an interactive session\n" +
   '  atlas "task"                Run once (also accepts stdin)\n' +
+  "  atlas mind add|list|find|pin|forget|embed   Workspace knowledge\n" +
+  "  atlas route set quick provider/model    Also deep, code, vision, fallback\n" +
+  "  atlas route test TASK       Preview routing. Use -m auto to enable\n" +
+  "  atlas usage                 Model tokens, errors, latency and estimated cost\n" +
   "  atlas secure                Migrate existing plaintext API keys\n" +
   "  atlas login [provider]      Connect a provider or custom endpoint\n" +
   "  atlas models [provider]     List model IDs (--refresh to discover)\n" +
@@ -118,6 +131,9 @@ const commands = {
   "/rewind": "Review and restore edits before turn N in a new branch",
   "/recall": "Search conversation history in this workspace",
   "/model": "Switch models",
+  "/mind": "Search curated memories",
+  "/usage": "Model activity",
+  "/auto": "Use the configured routing policy for chat",
   "/login": "Connect a provider",
   "/code": "Inspect JS/TS · symbols, inspect, diagnostics, rename",
   "/mission": "Run or queue a workflow, list or show missions",
@@ -292,10 +308,86 @@ async function main() {
     },
   });
   if (o.help) return say(help);
-  if (o.version) return say("atlas 0.4.0");
+  if (o.version) return say("atlas " + pkg.version);
   root = workspace(o.cwd || process.cwd());
   const [cmd, arg] = a;
   const index = projectIndex(root);
+  function reportData(data) {
+    if (o.json) say(JSON.stringify(data));
+    else if (Array.isArray(data) && data.length)
+      console.table(
+        data.map((row) =>
+          Object.fromEntries(
+            Object.entries(row).map(([k, v]) => [
+              k,
+              typeof v === "string"
+                ? clean(v)
+                : Array.isArray(v)
+                  ? clean(v.join(", "))
+                  : v,
+            ]),
+          ),
+        ),
+      );
+    else say(clean(JSON.stringify(data, null, 2)));
+  }
+  async function mind(query) {
+    const facts = await retrieve(root, query);
+    return reportData(
+      o.json
+        ? facts
+        : facts.map((f) => ({
+            id: f.id.slice(0, 8),
+            text: f.text,
+            tags: f.tags,
+            score: f.score,
+            pinned: !!f.pinned,
+          })),
+    );
+  }
+  if (cmd === "usage") return reportData(usage(root));
+  if (cmd === "route") {
+    if (arg === "test") return reportData(route("auto", a.slice(2).join(" ")));
+    if (arg === "set") {
+      if (
+        !["quick", "deep", "code", "vision", "fallback"].includes(a[2]) ||
+        !a[3]
+      )
+        throw Error("Use atlas route set ROLE provider/model");
+      return reportData(
+        setRoutes({ ...routes(), [a[2]]: a[3] === "off" ? "" : a[3] }),
+      );
+    }
+    if (arg === "price") {
+      const [input, output] = a.slice(3).map(Number);
+      if (
+        !a[2]?.includes("/") ||
+        ![input, output].every((n) => Number.isFinite(n) && n >= 0)
+      )
+        throw Error(
+          "atlas route price provider/model INPUT OUTPUT (USD per million)",
+        );
+      configure((c) => {
+        c.prices = { ...c.prices, [a[2]]: { input, output } };
+      });
+      return reportData({ input, output });
+    }
+    return reportData(routes());
+  }
+  if (cmd === "mind") {
+    if (!arg || arg === "list" || arg === "find")
+      return mind(a.slice(2).join(" "));
+    const words = a.slice(2);
+    const tags = words.filter((w) => w.startsWith("#")).map((w) => w.slice(1));
+    await updateKnowledge(root, {
+      action: arg,
+      id: a[2],
+      embedding: a[2],
+      text: words.filter((w) => !w.startsWith("#")).join(" "),
+      tags,
+    });
+    return mind("");
+  }
   async function mission(args, options) {
     controller = new AbortController();
     const stop = () => controller?.abort();
@@ -520,6 +612,20 @@ async function main() {
         say();
         line = false;
       }
+      if (e.type === "context")
+        stderr.write(
+          dim(
+            clean(
+              "  " +
+                e.model +
+                " · " +
+                e.role +
+                " · " +
+                e.memories.length +
+                " memories",
+            ),
+          ) + "\n",
+        );
       if (e.type === "warning") stderr.write(clean(e.text) + "\n");
       if (!rl) return;
       if (e.type === "status") {
@@ -687,6 +793,11 @@ async function main() {
       else if (name === "/help")
         for (const [k, v] of Object.entries(commands))
           say("  " + blue(k.padEnd(14)) + v);
+      else if (name === "/mind") await mind(arg);
+      else if (name === "/auto") {
+        route("auto", "");
+        model = "auto";
+      } else if (name === "/usage") reportData(usage(root));
       else if (name === "/login") model = (await login(arg)) || model;
       else if (name === "/code")
         await analyze(

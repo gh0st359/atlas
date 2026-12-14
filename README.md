@@ -1,6 +1,13 @@
 # Atlas
 
-A local-first coding agent for macOS, Windows and Linux. Give several models the same bug. Run your tests against their patches, inspect the differences and keep the one you trust. Start in the terminal and pick up the same work on desktop.
+Atlas is a personal AI assistant for macOS, Windows and Linux. Give it a folder, tell it what you want to accomplish, and review the results. Use the desktop app or work from a terminal. Choose a model that runs on your computer or connect a provider you trust.
+
+**Try it with your own work**
+
+- “Turn my meeting notes into a plan. Find the deadlines and list anything we haven’t decided.”
+- “Compare these supplier proposals. Show the total cost, flag missing terms and cite the source for each number.”
+- “Help me organize this folder. Show me the proposed changes before moving anything.”
+- “Trace the checkout bug, write a regression test and let me review the fix.”
 
 ![Atlas desktop with workspace picker, task composer and quick starts](docs/atlas.png)
 
@@ -22,7 +29,7 @@ Open a project folder and run **`atlas`**. If no model is selected, type `/login
 
 **Portable CLI** · Download an Atlas-CLI archive from the [private builds](https://github.com/gh0st359/atlas/actions/workflows/desktop.yml). Extract the entire archive and add the extracted Atlas directory to your PATH. Run `atlas` in any project. The archive includes Node, so the CLI can run offline with a local model server.
 
-**Desktop** · Download the appropriate package from the [private builds](https://github.com/gh0st359/atlas/actions/workflows/desktop.yml). Open the folder you want Atlas to work in, click **Select model**, then try **Explore codebase**. The app includes its runtime. Development packages lack publisher signing and notarization. If your OS policy requires signed applications, use a trusted development checkout or your organization's signing process.
+**Desktop** · Download the appropriate package from the [private builds](https://github.com/gh0st359/atlas/actions/workflows/desktop.yml). Open the folder you want Atlas to work in, click **Select model**, then try **Make a plan**. The app includes its runtime. Development packages lack publisher signing and notarization. If your OS policy requires signed applications, use a trusted development checkout or your organization's signing process.
 
 ## First task
 

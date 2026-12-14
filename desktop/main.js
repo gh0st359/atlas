@@ -1,3 +1,11 @@
+import {
+  retrieve,
+  usage,
+  knowledge,
+  routes,
+  setRoutes,
+  updateKnowledge,
+} from "../src/intelligence.js";
 import { app, BrowserWindow, ipcMain, dialog, Menu } from "electron";
 import path from "node:path";
 import fs from "node:fs";
@@ -85,6 +93,7 @@ function snapshot() {
     workflows,
     skills: root ? [...skills(root).keys()] : [],
     configPath,
+    routing: routes(),
   };
 }
 function reply(value) {
@@ -157,6 +166,17 @@ async function action(_, op, data) {
   }
   if (active) throw Error("Stop the active task first.");
   switch (op) {
+    case "intelligence":
+      if (!root || root !== data.root) throw Error("Open the workspace first");
+      if (data.action) await updateKnowledge(root, data);
+      return {
+        facts: await retrieve(root, data.query || ""),
+        usage: usage(root),
+        embedding: knowledge(root).embedding,
+      };
+    case "routes":
+      setRoutes(data);
+      break;
     case "memory":
       setMemory(root, data.text, data.previous);
       break;

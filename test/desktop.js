@@ -76,6 +76,15 @@ try {
   };
   await page.locator("textarea").waitFor();
   await shot("home");
+  await button("Intelligence").click();
+  await page
+    .getByLabel("Memory text")
+    .fill("Use a short executive summary for customer proposals.");
+  await page.getByLabel("Memory tags").fill("proposals, clients");
+  await button("Save memory").click();
+  await page.locator(".factText").waitFor();
+  await shot("memory");
+  await button("Back to session").click();
   await button("Select model").click();
   await button("Custom endpoint").click();
   await page.getByPlaceholder("my-server").fill("local");

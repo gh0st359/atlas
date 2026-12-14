@@ -121,3 +121,23 @@ Use `atlas locate "concept"` to rank paths, symbols and excerpts offline. The in
 Shell timeout is 120 seconds. Model request deadline is five minutes. Atlas retries certain transient HTTP failures twice. Text file tools support UTF-8 up to 1 MiB. Attach up to 60,000 text characters in total or up to four PNG, JPEG or WebP images of 4 MiB each. Use version control before large automated changes.
 
 See [Verifying Atlas](verification.md) to repeat the native smoke checks or exercise the CLI-to-desktop handoff with a local model.
+
+## Intelligence
+
+![Workspace memory editor](memory.png)
+
+Use **Intelligence** for notes, model routing and usage. In the CLI, try `atlas mind add "Always compare supplier prices before tax" "#suppliers"`, `atlas mind find pricing`, `atlas mind pin ID` (toggle) or `atlas mind forget ID`. Tags link related notes. Atlas ranks words, concepts, shared tags and pins, and adds up to six matching notes within 4,500 characters to ordinary chat turns. Deleting a note affects future retrieval. The per-workspace store and recent usage logs in `~/.atlas/knowledge` are local plaintext. For vector search, install a local Ollama embedding model and run `atlas mind embed nomic-embed-text`. This sends approved notes and chat queries to the local Ollama API at 127.0.0.1:11434. Query failures fall back to keyword matching. Use `atlas mind embed off` to remove saved vectors.
+
+```sh
+atlas route set quick provider/fast
+atlas route set deep provider/reasoner
+atlas route set code provider/coder
+atlas route set vision provider/image-reader
+atlas route set fallback provider/backup
+atlas route test "Plan a fundraiser"
+atlas -m auto "Plan a fundraiser"
+atlas route price provider/fast 1.25 5
+atlas usage
+```
+
+Replace the IDs with configured models. Only the quick route is required. Routing is opt-in for chat and uses attachments, prompt length and keywords. The fallback may receive the entire request on a provider error before streamed text begins. Use `atlas route set fallback off` to disable it. Selecting a single model bypasses routing. Rates are USD per million input and output tokens. Recent usage samples the last 2 MB of model-call records for this workspace, excluding prompt text. Estimates cover calls with reported tokens and configured prices only. This is not a billing statement. Arena uses disposable workspace copies and direct helper calls such as skill drafting are outside the chat meter.

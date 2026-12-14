@@ -1,3 +1,4 @@
+import pkg from "../package.json" with { type: "json" };
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -318,7 +319,7 @@ export async function mcp(box, ctx, clients) {
     try {
       const { Client } =
         await import("@modelcontextprotocol/sdk/client/index.js");
-      const client = new Client({ name: "atlas", version: "0.4.0" });
+      const client = new Client({ name: "atlas", version: pkg.version });
       clients.push(client);
       let transport;
       if (spec.url) {

@@ -1,0 +1,102 @@
+.studio {
+  flex: 1;
+  min-width: 0;
+}
+.studioScroll {
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
+}
+.studioScroll > section {
+  width: min(820px, 94%);
+  margin: 0 auto;
+  padding: 36px 20px 90px;
+}
+.studio h1 {
+  font-size: 30px;
+  letter-spacing: -1px;
+  margin: 0 0 20px;
+}
+.studio h2 {
+  font-size: 19px;
+  letter-spacing: -0.45px;
+  margin: 24px 0 5px;
+}
+.studio p {
+  color: var(--text);
+  max-width: 74ch;
+  line-height: 1.68;
+  margin: 7px 0 20px;
+}
+.studioTabs {
+  display: flex;
+  gap: 16px;
+  border-bottom: 1px solid var(--edge);
+  margin: 0 0 20px;
+  overflow: auto;
+}
+.studioTabs button {
+  border-radius: 0;
+  padding: 10px 3px;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+}
+.studioTabs button.on {
+  color: var(--accent);
+  border-color: var(--blue);
+}
+.sheet {
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  margin: 14px 0;
+  padding: 18px;
+  overflow-wrap: anywhere;
+}
+.sheet textarea {
+  background: transparent;
+  border: none;
+  resize: vertical;
+  width: 100%;
+  min-height: 90px;
+  padding: 5px;
+  font: 14px/1.6 Inter;
+}
+.sheet .row {
+  gap: 10px;
+  display: flex;
+  align-items: center;
+}
+.studio .row > input {
+  min-width: 0;
+  flex: 1;
+}
+.factText {
+  white-space: pre-wrap;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+.metrics h2 {
+  margin: 0;
+}
+.studio .sheet label {
+  display: block;
+  margin: 8px 0 14px;
+}
+.studio .sheet label input {
+  margin-top: 5px;
+}
+.studio pre {
+  overflow: auto;
+  padding: 12px;
+  background: var(--aside);
+  font: 12px/1.65 Mono;
+  white-space: pre-wrap;
+  max-height: 360px;
+}
+.studio .spacer {
+  flex: 1;
+}

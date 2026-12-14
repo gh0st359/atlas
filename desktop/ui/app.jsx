@@ -42,7 +42,9 @@ import {
   Layers,
   CodeXml,
   Workflow,
+  Brain,
 } from "lucide-react";
+import { Intelligence } from "./intelligence";
 import { Missions } from "./missions";
 import { Code } from "./code";
 import { Arena } from "./arena";
@@ -58,18 +60,18 @@ const modes = {
 const starters = [
   [
     Compass,
-    "Explore codebase",
-    "Map this codebase. Explain the architecture, key entry points and how to run it.",
+    "Organize files",
+    "Look at the files in this folder. Suggest a clearer organization and show a short list of proposed changes before changing anything.",
   ],
   [
     ScanLine,
-    "Review code",
-    "Review this project for correctness and reliability. Report the most important issues with file references.",
+    "Compare options",
+    "Compare the options in the documents here. Make a table of benefits, costs and unknowns. Cite each document and flag anything I need to confirm.",
   ],
   [
     Route,
-    "Plan a feature",
-    "Help me plan a feature. Ask clarifying questions before making changes.\n\nFeature: ",
+    "Make a plan",
+    "Turn my notes into a step-by-step plan. Identify decisions and deadlines.\n\nMy notes: ",
   ],
 ];
 const api = window.atlas;
@@ -196,6 +198,7 @@ function App() {
     [status, update] = useState(""),
     [tool, log] = useState(""),
     [output, print] = useState("");
+  const [auto, useAuto] = useState(false);
   const [view, changeView] = useState(""),
     [queued, queue] = useState(0);
   const [live, setLive] = useState(""),
@@ -257,6 +260,8 @@ function App() {
   useEffect(() => {
     act("state");
     return api.subscribe((e) => {
+      if (e.type === "context")
+        log(e.model + " · " + e.memories.length + " memories");
       if (e.type === "mission") setLive(e.status === "running" ? e.root : "");
       if (e.type === "mission-finished")
         set((prev) =>
@@ -343,7 +348,7 @@ function App() {
       return;
     }
     if (!d.root) return show("Workspace");
-    if (!d.selected) return show("Models");
+    if (!d.selected && !auto) return show("Models");
     if (!prompt.trim()) return focus();
     const task = prompt.trim();
     push([{ role: "user", text: task, files }]);
@@ -354,7 +359,7 @@ function App() {
       prompt: task,
       files,
       mode,
-      model: d.selected,
+      model: auto ? "auto" : d.selected,
     });
     if (!result || result.session.messages.length === s.messages.length)
       type(task);
@@ -370,6 +375,12 @@ function App() {
     focus();
   }
   const commands = [
+    {
+      icon: Brain,
+      name: "Intelligence",
+      detail: "Memory, routing and usage",
+      action: () => navigate("intelligence"),
+    },
     { icon: Workflow, name: "Missions", action: () => navigate("missions") },
     {
       icon: CodeXml,
@@ -510,6 +521,14 @@ function App() {
               <CodeXml />
               Code intelligence
             </button>
+            <button
+              disabled={busy}
+              className={view === "intelligence" ? "on" : ""}
+              onClick={() => navigate("intelligence")}
+            >
+              <Brain />
+              Intelligence
+            </button>
             <button disabled={busy} onClick={() => show("Search")}>
               <Search />
               Search<kbd>{key} K</kbd>
@@ -545,7 +564,13 @@ function App() {
           </footer>
         </aside>
       )}
-      {view === "missions" ? (
+      {view === "intelligence" ? (
+        <Intelligence
+          key={d.root}
+          {...{ d, act, side, toggle, error, auto, useAuto }}
+          close={() => navigate("")}
+        />
+      ) : view === "missions" ? (
         <Missions
           key={d.root}
           {...{ d, act, side, toggle, show, error, warn }}
@@ -652,7 +677,7 @@ function App() {
             {empty ? (
               <div className="intro">
                 <Terrain />
-                <h1>What are we building?</h1>
+                <h1>What can I help with?</h1>
               </div>
             ) : (
               <Thread {...{ messages, draft, status, tool, busy, output }} />
@@ -775,16 +800,32 @@ function App() {
                       )}
                     </div>
                     <div className="spacer" />
+                    {d.routing?.quick && (
+                      <button
+                        title="Automatic model routing"
+                        disabled={busy}
+                        className={auto ? "selected" : ""}
+                        onClick={() => useAuto(!auto)}
+                      >
+                        <Brain />
+                        Auto
+                      </button>
+                    )}
                     <button
                       className="model"
                       title={d.selected || "Choose a model"}
                       disabled={busy}
-                      onClick={() => show("Models")}
+                      onClick={() => {
+                        useAuto(false);
+                        show("Models");
+                      }}
                     >
                       <Cpu />
                       <span>
-                        {d.selected?.split("/").slice(1).join("/") ||
-                          "Select model"}
+                        {auto
+                          ? "Routed"
+                          : d.selected?.split("/").slice(1).join("/") ||
+                            "Select model"}
                       </span>
                       <ChevronDown size={13} />
                     </button>
