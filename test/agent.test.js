@@ -392,3 +392,55 @@ test("vault binds keys to their provider and rejects incorrect passphrases", asy
   configure((c) => (c.keys.openai = c.keys.anthropic));
   assert.throws(() => lookup("openai/test"), /unlock/);
 });
+
+test("Chat sends explicit attachments without project instructions, skills or tools", async () => {
+  const folder = path.join(root, "private-conversation");
+  fs.mkdirSync(folder);
+  fs.writeFileSync(
+    path.join(folder, "AGENTS.md"),
+    "secret-project-instruction",
+  );
+  fs.writeFileSync(path.join(folder, "agenda.txt"), "Friday at three");
+  queue.push(
+    answer("Friday"),
+    call("write", { path: "no.txt", content: "Unauthorized" }),
+  );
+  const session = fresh(folder);
+  assert.equal(
+    await run(session, {
+      model,
+      mode: "chat",
+      prompt: "When?",
+      files: ["agenda.txt"],
+    }),
+    "Friday",
+  );
+  const body = sent.at(-1).body;
+  assert.equal(body.tools, undefined);
+  assert.match(JSON.stringify(body.messages), /Friday at three/);
+  assert.doesNotMatch(
+    JSON.stringify(body.messages),
+    /secret-project-instruction/,
+  );
+  await assert.rejects(
+    run(session, { model, mode: "chat", prompt: "Save", approve: () => true }),
+    /Chat mode/,
+  );
+  assert.ok(!fs.existsSync(path.join(folder, "no.txt")));
+});
+test("a plan alone requires progress before another update", async () => {
+  const session = fresh(root);
+  const plan = () =>
+    call("plan", { steps: [{ text: "Check facts", status: "active" }] });
+  queue.push(plan(), plan(), plan());
+  await assert.rejects(
+    run(session, { model, prompt: "Research" }),
+    /without making progress/,
+  );
+  assert.ok(sent.at(-3).body.tools.some((t) => t.function.name === "plan"));
+  assert.ok(!sent.at(-2).body.tools.some((t) => t.function.name === "plan"));
+  assert.equal(
+    session.messages.filter((m) => m.role === "tool" && !m.error).length,
+    1,
+  );
+});

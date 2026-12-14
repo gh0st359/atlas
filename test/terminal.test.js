@@ -35,6 +35,7 @@ function screen(t) {
 }
 test("screen handles Unicode, terminal controls, panel resize and review scrolling", (t) => {
   const { ui, key } = screen(t);
+  assert.deepEqual(wrap("a short answer", 8, true), ["a short", "answer"]);
   assert.deepEqual(wrap("A😊中", 3), ["A😊", "中"]);
   assert.equal(safe("\x1b[2Jplain\u202e"), "plain");
   assert.match(frame(ui, 110, 24).lines.join("\n"), /WORKSPACE/);

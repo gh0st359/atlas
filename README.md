@@ -31,7 +31,13 @@ Open the folder you want to work in and run **`atlas`**. Connect a provider, cho
 
 **Desktop** · Download the appropriate package from the [private builds](https://github.com/gh0st359/atlas/actions/workflows/desktop.yml). Open the folder you want Atlas to work in, click **Select model**, then try **Make a plan**. The app includes its runtime. Development packages lack publisher signing and notarization. If your OS policy requires signed applications, use a trusted development checkout or your organization's signing process.
 
+![Atlas streaming a checklist from an attached itinerary with a local model in Chat mode](docs/terminal.png)
+
 ## First task
+
+If you just want to ask about a document, switch to **Chat** on desktop or type `/mode chat`. Attach the file and ask your question. This mode uses the conversation and your selected attachments without connecting workspace tools. Start a fresh conversation to keep earlier tool results out of the request.
+
+For a task that involves finding and organizing files, try the following from a folder of notes.
 
 ```sh
 atlas --mode plan "Summarize the notes in this folder. What decisions are still open?"
@@ -41,6 +47,7 @@ atlas -c "Turn the open questions into a meeting agenda and save it as agenda.md
 | Mode | Local reads | File edits | Commands, URL fetches, memory updates and MCP calls |
 | --- | --- | --- | --- |
 | Agent (default) | Allowed | Review a diff | Ask each time |
+| Chat | Only selected attachments and existing conversation | Unavailable | Unavailable |
 | Plan | Allowed | Unavailable | Unavailable |
 | Edit | Allowed | Automatic | Ask each time |
 

@@ -58,6 +58,7 @@ import "./style.css";
 const Workbench = React.lazy(() => import("./workbench"));
 const modes = {
   agent: ["Agent", Box, "Ask before changes and commands"],
+  chat: ["Chat", MessageSquare, "Use this conversation and attachments only"],
   plan: ["Plan", ClipboardList, "Read files and propose a plan"],
   edit: ["Edit", Zap, "Apply file edits automatically"],
 };

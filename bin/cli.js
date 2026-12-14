@@ -127,7 +127,7 @@ const help =
   "  -c, --continue              Resume the latest session\n" +
   "  -r, --resume id             Resume a session by ID or prefix\n" +
   "  -f, --file path             Attach text or image (repeatable)\n" +
-  "      --mode agent|plan|edit  Ask first, read only, or auto-approve file edits\n" +
+  "      --mode agent|chat|plan|edit  Ask first, chat without tools, read only, or auto-edit\n" +
   "      --reasoning level       off, low, medium or high\n" +
   "      --steps number          Model request limit (default 30)\n" +
   "      --tokens number         Stop after reported token usage reaches limit\n" +
@@ -153,7 +153,7 @@ const commands = {
   "/mission": "Run or queue a workflow, list or show missions",
   "/arena": "Compare patches · task, list, show ID or apply ID N",
   "/locate": "Find implementation by concept",
-  "/mode": "Agent, plan, or edit",
+  "/mode": "Agent, chat without tools, plan, or edit",
   "/reasoning": "Set reasoning effort",
   "/attach": "Add a workspace file",
   "/changes": "Show file patches",
@@ -946,6 +946,10 @@ async function main() {
       files = [];
     } finally {
       ui?.finish();
+      if (ui && notes.length) {
+        ui.prefill([...notes, ui.input].filter(Boolean).join("\n"));
+        ui.hint = "Unsent instructions returned to your draft";
+      }
       rl?.off("line", steer);
       clear();
       if (line) say();

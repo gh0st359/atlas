@@ -2,6 +2,10 @@
 
 Run `atlas` inside a folder. On first use, pick a provider and model, choose Ollama or LM Studio if you run models locally, or select **Explore Atlas** to look around. Key entry is masked. Setup saves your choice without sending a test message. Run `/login` to connect again. A configured model can send your prompts and file contents to its server.
 
+Use `/mode chat` or `atlas --mode chat` for a conversation with no tools. Atlas sends your current conversation and any attachments. It skips automatic memory retrieval, project instructions, skills and MCP. Start a new session to leave out earlier messages and tool results.
+
+![Atlas answering from the attached itinerary with Qwen3 running locally](terminal.png)
+
 | Key | Action |
 | --- | --- |
 | Ctrl K or / then Tab | Search commands, conversations, files and models. Tab changes category. |

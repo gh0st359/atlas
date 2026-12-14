@@ -45,7 +45,7 @@ function short(s, n) {
   return out + "…";
 }
 const pad = (s, n) => s + " ".repeat(Math.max(0, n - width(s)));
-export function wrap(text, w) {
+export function wrap(text, w, words = false) {
   const lines = [];
   for (const raw of safe(text).split("\n")) {
     let row = "",
@@ -53,9 +53,17 @@ export function wrap(text, w) {
     for (const c of glyphs(raw)) {
       const n = c.length === 1 && c.charCodeAt(0) < 127 ? 1 : width(c);
       if (size + n > w) {
-        lines.push(row);
-        row = "";
-        size = 0;
+        const split = words && c !== " " ? row.lastIndexOf(" ") : -1;
+        if (split > 0) {
+          lines.push(row.slice(0, split));
+          row = row.slice(split + 1);
+          size = width(row);
+        } else {
+          lines.push(row);
+          row = "";
+          size = 0;
+          if (words && c === " ") continue;
+        }
       }
       row += c;
       size += n;
@@ -66,7 +74,7 @@ export function wrap(text, w) {
 }
 function markdown(text, w) {
   let code = false;
-  return wrap(text, w).map((line) => {
+  return wrap(text, w, !text.includes("```")).map((line) => {
     if (line.startsWith("```")) {
       code = !code;
       return quiet("─ " + (code ? line.slice(3) : ""));
@@ -81,8 +89,8 @@ function markdown(text, w) {
 }
 function feed(t, w) {
   const lines = [];
-  const print = (prefix, text, tone = (s) => s) => {
-    for (const line of wrap(text, w - width(prefix)))
+  const print = (prefix, text, tone = (s) => s, words = false) => {
+    for (const line of wrap(text, w - width(prefix), words))
       lines.push(prefix + tone(line));
   };
   for (const m of t.session.messages) {
@@ -94,7 +102,7 @@ function feed(t, w) {
     const start = lines.length;
     if (m.role === "user") {
       lines.push("", blue("  ┃ ") + bold(m.steering ? "Follow-up" : "You"));
-      print(blue("  ┃ "), m.text);
+      print(blue("  ┃ "), m.text, undefined, true);
       if (m.files?.length) print("    ", m.files.join(" · "), quiet);
     } else if (m.role === "assistant") {
       if (m.text) {
@@ -339,7 +347,9 @@ export function frame(t, columns, rows) {
       ? ink("warn", "Auto-edit")
       : t.mode === "plan"
         ? ink("ok", "Read only")
-        : blue("Agent");
+        : t.mode === "chat"
+          ? blue("Chat · tools off")
+          : blue("Agent");
   const suggestions =
     !t.field && input.startsWith("/") && !input.includes(" ")
       ? Object.keys(t.commands).filter((cmd) => cmd.startsWith(input))
