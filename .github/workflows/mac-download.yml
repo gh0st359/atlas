@@ -1,0 +1,65 @@
+name: Check the Mac download and local installer
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        type: string
+        description: Private release version, for example 1.0.0
+        required: true
+      publisher:
+        type: boolean
+        description: Require notarization and Gatekeeper acceptance
+        default: false
+permissions:
+  contents: read
+jobs:
+  download:
+    if: github.ref == 'refs/heads/main' && github.event.repository.private
+    runs-on: macos-latest
+    timeout-minutes: 20
+    # GitHub requires push access to list private draft releases.
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Download the release asset and check its pinned checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ $(uname -m) == arm64 ]]
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$VERSION" --jq .object.sha)
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+          echo "REVISION=$sha" >> "$GITHUB_ENV"
+          name="Atlas-$VERSION-mac-arm64.dmg"
+          asset=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -er --arg version "v$VERSION" --arg sha "$sha" --arg name "$name" '
+            [.[] | select(.tag_name==$version and .target_commitish==$sha and .draft)
+            | .assets[] | select(.name==$name and .state=="uploaded")] |
+            if length==1 then .[0].id else error("Missing unique draft asset") end')
+          [[ "$asset" =~ ^[0-9]+$ ]]
+          gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$asset" > "$RUNNER_TEMP/$name"
+          node scripts/verify-release.mjs --version "$VERSION" --file "$RUNNER_TEMP/$name"
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.REVISION }}
+          persist-credentials: false
+          path: source
+      - name: Build locally from source and launch the installed app
+        working-directory: source
+        run: |
+          bash scripts/install-mac.sh
+          ATLAS_EXEC="$HOME/Applications/Atlas $VERSION.app/Contents/MacOS/Atlas" node scripts/smoke-package.js
+      - name: Mount the GitHub release image and exercise the installed app
+        working-directory: source
+        env:
+          KIND: ${{ inputs.publisher && 'developer-id' || 'private' }}
+        run: bash scripts/verify-mac.sh "$RUNNER_TEMP/Atlas-$VERSION-mac-arm64.dmg" "$VERSION" "$KIND"

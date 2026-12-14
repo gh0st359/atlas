@@ -1,0 +1,76 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  checkFile,
+  checkJobs,
+  expected,
+  manifest,
+} from "../scripts/verify-release.mjs";
+
+const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
+const v = "1.0.0",
+  names = expected(v);
+function asset(name, content) {
+  return {
+    name,
+    digest: "sha256:" + sha(content),
+    size: content.length,
+    state: "uploaded",
+  };
+}
+test("release metadata must match each versioned asset and the entire checksum list", () => {
+  const sums = names.map((name) => sha(name) + "  " + name + "\n").join("");
+  const assets = [
+    ...names.map((name) => asset(name, name)),
+    asset("SHA256SUMS", sums),
+  ];
+  const release = { tag_name: "v" + v, assets };
+  assert.equal(manifest(v, release), sums);
+  assert.throws(() => manifest("1.0.1", release));
+  assert.throws(() => manifest(v, { ...release, assets: assets.slice(1) }));
+  assets[1].digest = "sha256:" + sha("corrupt");
+  assert.throws(() => manifest(v, release), /Checksum list/);
+});
+test("offline download verification rejects partial or renamed files and duplicate hashes", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "atlas-check-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const name = "Atlas-1.0.0-mac-arm64.dmg",
+    file = join(dir, name);
+  writeFileSync(file, "image");
+  const sums = sha("image") + "  " + name + "\r\n";
+  assert.equal(await checkFile(file, sums), name);
+  await assert.rejects(checkFile(file, sums + sums));
+  await assert.rejects(checkFile(file, sums.replace("arm64", "x64")));
+  writeFileSync(file, "imag");
+  await assert.rejects(checkFile(file, sums), /Checksum mismatch/);
+});
+test("an unsigned four-platform build never qualifies for publisher distribution", () => {
+  const jobs = [
+    "macos-latest",
+    "macos-15-intel",
+    "windows-latest",
+    "ubuntu-latest",
+  ].map((os) => ({
+    name: "package (" + os + ")",
+    conclusion: "success",
+    steps: [],
+  }));
+  checkJobs(jobs, false);
+  assert.throws(() => checkJobs(jobs, true), /Apple/);
+  for (const j of jobs.slice(0, 2))
+    j.steps = [
+      "Sign and notarize the app and disk image",
+      "Verify, mount and launch the app copied from the DMG",
+    ].map((name) => ({ name, conclusion: "success" }));
+  assert.throws(() => checkJobs(jobs, true), /Authenticode/);
+  jobs[2].steps = [
+    { name: "Sign and verify Windows packages", conclusion: "success" },
+  ];
+  checkJobs(jobs, true);
+  jobs[1].steps[0].conclusion = "skipped";
+  assert.throws(() => checkJobs(jobs, true), /Apple/);
+});
