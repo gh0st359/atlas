@@ -1,0 +1,21 @@
+name: Diagnose original Apple Silicon image
+on: workflow_dispatch
+permissions:
+  actions: read
+  contents: read
+jobs:
+  inspect:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          run-id: 49143570618
+          github-token: ${{ github.token }}
+          name: Atlas-macos-latest
+      - run: |
+          image=Atlas-0.4.0-mac-arm64.dmg
+          grep " $image$" docs/releases/0.4.0-SHA256SUMS | shasum -a 256 -c -
+          bash scripts/verify-mac.sh "$image" 0.4.0 diagnose

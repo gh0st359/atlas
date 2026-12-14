@@ -47,5 +47,5 @@ jobs:
           ls *.exe *.AppImage *mac-arm64.dmg *mac-x64.dmg
           sha256sum Atlas-* > SHA256SUMS
           gh release create "v$VERSION" --draft --target "$REVISION" --title "Atlas $VERSION" \
-            --notes "Private development build from $GH_REPO@$REVISION. Open a workspace, then choose a model. These packages lack publisher signing and notarization. See the repository README for CLI installation. Native test and build run https://github.com/$GH_REPO/actions/runs/$BUILD" \
+            --notes "Private development build from $GH_REPO@$REVISION. Open a workspace, then choose a model. Mac apps use ad-hoc signing. These internal builds lack publisher signing and notarization. See docs/mac.md for installation. See the repository README for CLI installation. Native test and build run https://github.com/$GH_REPO/actions/runs/$BUILD" \
             Atlas-* SHA256SUMS
