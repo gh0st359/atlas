@@ -15,9 +15,7 @@ Atlas is a personal AI assistant for macOS, Windows and Linux. Give it a folder,
 
 ## Install
 
-**[Download Atlas 0.4.0](https://github.com/gh0st359/atlas/releases/tag/untagged-761e04e0a9866f999226)** · [Release notes](docs/releases/0.4.0.md) · [SHA-256 checksums](docs/releases/0.4.0-SHA256SUMS)
-
-The downloads are in a private draft and require repository write access. For the latest commands and examples, use the [online workflow guide](https://github.com/gh0st359/atlas/blob/main/docs/workflows.md). The bundled guides predate this update.
+**Mac users** · Avoid the 0.4.0 disk images. We reproduced a code signature failure on Apple Silicon. See [Mac installation and verification](docs/mac.md) for a local build. [Private releases](https://github.com/gh0st359/atlas/releases) require repository write access.
 
 For the CLI, use **Node.js 22.19+** (24 LTS recommended), npm and Git authenticated for this private repository. Run this in Terminal or PowerShell.
 
@@ -25,7 +23,7 @@ For the CLI, use **Node.js 22.19+** (24 LTS recommended), npm and Git authentica
 npm install --global git+https://github.com/gh0st359/atlas.git
 ```
 
-Open a project folder and run **`atlas`**. If no model is selected, type `/login` or just enter your first task. Run the same install command again to update. Remove with `npm uninstall -g @gh0st359/atlas`. Your local sessions stay in your home folder.
+Open the folder you want to work in and run **`atlas`**. Connect a provider, choose a local model, or explore first. Type a task in the bottom bar and watch the answer arrive. Press **Ctrl K** to find files, commands, models and previous conversations. [Terminal controls](docs/terminal.md). Run the same install command again to update. Remove with `npm uninstall -g @gh0st359/atlas`. Your local sessions stay in your home folder.
 
 **Portable CLI** · Download an Atlas-CLI archive from the [private builds](https://github.com/gh0st359/atlas/actions/workflows/desktop.yml). Extract the entire archive and add the extracted Atlas directory to your PATH. Run `atlas` in any project. The archive includes Node, so the CLI can run offline with a local model server.
 
@@ -34,8 +32,8 @@ Open a project folder and run **`atlas`**. If no model is selected, type `/login
 ## First task
 
 ```sh
-atlas --mode plan "Trace the path from CLI input to the model. Include file references."
-atlas -c "Add coverage for the edge cases you found. Run the relevant tests."
+atlas --mode plan "Summarize the notes in this folder. What decisions are still open?"
+atlas -c "Turn the open questions into a meeting agenda and save it as agenda.md."
 ```
 
 | Mode | Local reads | File edits | Commands, URL fetches, memory updates and MCP calls |

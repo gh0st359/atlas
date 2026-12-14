@@ -1,6 +1,6 @@
 {
   "name": "@gh0st359/atlas",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "description": "Atlas • local-first agent for your workspace",
   "type": "module",
   "bin": {
@@ -50,9 +50,11 @@
     "pngjs": "7.0.0",
     "proper-lockfile": "4.1.2",
     "saxes": "6.0.0",
+    "string-width": "8.3.0",
     "typescript": "5.9.3",
     "unpdf": "3.1.0",
-    "vscode-jsonrpc": "8.2.1"
+    "vscode-jsonrpc": "8.2.1",
+    "ws": "8.23.2"
   },
   "devDependencies": {
     "@fontsource-variable/inter": "5.3.2",

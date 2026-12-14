@@ -70,7 +70,8 @@ const clean = (s) =>
     /[\x00-\x08\x0b-\x1f\x7f-\x9f]/g,
     "",
   );
-const say = (...args) => console.log(...args);
+let ui, setup;
+const say = (...args) => (ui ? ui.print(...args) : console.log(...args));
 const help =
   strong("Atlas") +
   "   " +
@@ -81,6 +82,7 @@ const help =
   "  atlas mind add|list|find|pin|forget|embed   Workspace knowledge\n" +
   "  atlas route set quick provider/model    Also deep, code, vision, fallback\n" +
   "  atlas route test TASK       Preview routing. Use -m auto to enable\n" +
+  "  atlas --plain               Use a line-oriented terminal instead\n" +
   "  atlas desk                  Keyboard picker for actions, history, files and models\n" +
   "  atlas lsp hover f.py:1:5    Query an installed language server\n" +
   "  atlas read FILE             Extract text from PDF, Word, slides or a spreadsheet\n" +
@@ -203,6 +205,7 @@ function terminal() {
 }
 let root;
 async function ask(label, secret = false) {
+  if (ui) return ui.ask(clean(label), secret);
   if (!rl) throw Error("Requires an interactive terminal");
   if (secret) {
     stdout.write(label);
@@ -224,6 +227,7 @@ async function ask(label, secret = false) {
   }
 }
 async function menu(groups, custom = false) {
+  if (ui) return ui.pick(groups, custom);
   const { picker } = await import("./picker.js");
   const prior = rl.history;
   rl.close();
@@ -235,7 +239,7 @@ async function menu(groups, custom = false) {
   }
 }
 async function choose(title, items, free = false) {
-  if (tty && process.env.TERM !== "dumb" && !process.env.ATLAS_PLAIN)
+  if (ui || (tty && process.env.TERM !== "dumb" && !process.env.ATLAS_PLAIN))
     return menu({ [title]: items.map((s) => ({ title: s, value: s })) }, free);
 
   say("\n" + strong(title));
@@ -256,6 +260,7 @@ function allModels(filter) {
     .flatMap((p) => p.models.map((m) => p.id + "/" + m));
 }
 async function login(id) {
+  if (ui) return setup(ui, id);
   const list = [...registry().keys(), "custom"];
   id = id || (await choose("Connect a provider", list));
   if (!id) return;
@@ -285,6 +290,10 @@ function patch(text) {
     .join("\n");
 }
 async function history(s) {
+  if (ui) {
+    ui.offset = 0;
+    return;
+  }
   const { marked } = await import("marked");
   const { markedTerminal } = await import("marked-terminal");
   marked.use(markedTerminal({ width: Math.min(stdout.columns || 90, 100) }));
@@ -300,6 +309,7 @@ async function main() {
   const { values: o, positionals: a } = parseArgs({
     allowPositionals: true,
     options: {
+      plain: { type: "boolean" },
       help: { type: "boolean", short: "h" },
       version: { type: "boolean", short: "v" },
       cwd: { type: "string", short: "C" },
@@ -342,7 +352,7 @@ async function main() {
   const index = projectIndex(root);
   function reportData(data) {
     if (o.json) say(JSON.stringify(data));
-    else if (Array.isArray(data) && data.length)
+    else if (!ui && Array.isArray(data) && data.length)
       console.table(
         data.map((row) =>
           Object.fromEntries(
@@ -456,6 +466,7 @@ async function main() {
     controller = new AbortController();
     const stop = () => controller?.abort();
     process.on("SIGINT", stop);
+    ui?.begin(null, controller);
     try {
       return await missions(root, args, options, {
         say,
@@ -466,6 +477,7 @@ async function main() {
         signal: controller.signal,
       });
     } finally {
+      ui?.finish();
       controller = null;
       process.off("SIGINT", stop);
     }
@@ -475,6 +487,7 @@ async function main() {
     controller = new AbortController();
     const stop = () => controller?.abort();
     process.on("SIGINT", stop);
+    ui?.begin(null, controller);
     try {
       await arenaCLI(root, args, options, {
         say,
@@ -484,9 +497,10 @@ async function main() {
         strong,
         dim,
         signal: controller.signal,
-        ask: rl ? ask : null,
+        ask: rl || ui ? ask : null,
       });
     } finally {
+      ui?.finish();
       controller = null;
       process.off("SIGINT", stop);
     }
@@ -511,7 +525,7 @@ async function main() {
         );
     }
     if (o.json) say(JSON.stringify(view));
-    if (result.diagnostics?.length && !rl) process.exitCode = 2;
+    if (result.diagnostics?.length && !rl && !ui) process.exitCode = 2;
   }
   if (cmd === "code") return analyze(a.slice(1), o.apply);
   if (cmd === "locate") {
@@ -617,7 +631,13 @@ async function main() {
             .join("\n"),
     );
   if (cmd === "logout" && arg) return disconnect(arg);
-  if (tty && !o.json) terminal();
+  const fullscreen =
+    tty &&
+    !o.plain &&
+    !o.json &&
+    !process.env.ATLAS_PLAIN &&
+    (!cmd || cmd === "desk" || cmd === "login");
+  if (tty && !o.json && !fullscreen) terminal();
   if (cmd === "repair") {
     if (a.length !== 2 || o.model || o["repair-file"])
       throw Error(
@@ -626,7 +646,7 @@ async function main() {
     return arena(["Repair " + arg], { ...o, model: [], "repair-file": arg });
   }
   if (cmd === "arena") return arena(a.slice(1), o);
-  if (cmd === "login") return login(arg);
+  if (cmd === "login" && !fullscreen) return login(arg);
   let session = o.resume
     ? resume(o.resume)
     : o.continue && sessions(root).length
@@ -636,6 +656,20 @@ async function main() {
     mode = o.mode || "agent",
     files = o.file || [],
     reasoning = o.reasoning || catalog().reasoning;
+  const state = () => ({ session, model, mode, files, reasoning });
+  if (fullscreen) {
+    const tui = await import("./tui.js");
+    setup = tui.setup;
+    ui = new tui.Terminal({ root, version: pkg.version, commands, ...state() });
+    ui.open();
+    if (cmd === "login") {
+      const saved = await login(arg);
+      ui.close();
+      ui = null;
+      if (saved) say("Saved " + clean(saved));
+      return;
+    }
+  }
   async function send(prompt) {
     controller = new AbortController();
     const abort = () => controller?.abort();
@@ -648,6 +682,8 @@ async function main() {
       }
     }
     rl?.on("line", steer);
+    ui?.sync(state());
+    ui?.begin(steer, controller);
     let line = false,
       timer;
     function clear() {
@@ -658,6 +694,7 @@ async function main() {
       }
     }
     const emit = (e) => {
+      if (ui) return ui.emit(e);
       if (o.json) {
         if (e.type === "message")
           e = {
@@ -730,6 +767,7 @@ async function main() {
           );
     };
     const approve = async (d) => {
+      if (ui) return ui.approve(d);
       if (!rl) return false;
       say(
         "\n" +
@@ -763,6 +801,7 @@ async function main() {
         );
       files = [];
     } finally {
+      ui?.finish();
       rl?.off("line", steer);
       clear();
       if (line) say();
@@ -774,9 +813,11 @@ async function main() {
     controller = new AbortController();
     const stop = () => controller?.abort();
     process.on("SIGINT", stop);
+    ui?.begin(null, controller);
     try {
       return await draftSkill(session, model, controller.signal);
     } finally {
+      ui?.finish();
       controller = null;
       process.off("SIGINT", stop);
     }
@@ -815,39 +856,54 @@ async function main() {
         : a.join(" ");
   if (!stdin.isTTY) prompt = (prompt + "\n" + readFileSync(0, "utf8")).trim();
   if (prompt) return send(prompt);
-  if (!rl) return say(help);
+  if (!rl && !ui) return say(help);
   remember(root);
   if (catalog().providers.some((p) => p.legacy))
     say(dim("  Legacy plaintext keys detected · run atlas secure"));
-  say(
-    "\n" +
-      blue("  ◢◤") +
-      strong("  Atlas") +
-      dim("    " + clean(basename(root)) + "  /  " + session.id.slice(0, 8)),
-  );
-  say(
-    dim(
-      "  Describe a task   /pick to browse   /help for commands   Ctrl+C to stop\n",
-    ),
-  );
-  if (session.messages.length) await history(session);
+  if (!ui) {
+    say(
+      "\n" +
+        blue("  ◢◤") +
+        strong("  Atlas") +
+        dim("    " + clean(basename(root)) + "  /  " + session.id.slice(0, 8)),
+    );
+    say(
+      dim(
+        "  Describe a task   /pick to browse   /help for commands   Ctrl+C to stop\n",
+      ),
+    );
+    if (session.messages.length) await history(session);
+  } else if (!model && cmd !== "desk") {
+    try {
+      model = await setup(ui, null, true);
+    } catch (e) {
+      ui.print(e.message);
+    }
+  }
   let palette = cmd === "desk";
   while (true) {
     try {
-      say(dim("  ─".padEnd(Math.min(stdout.columns - 2, 90), "─")));
-      say(
-        "  " +
-          blue(mode) +
+      if (ui) ui.sync(state());
+      else {
+        say(dim("  ─".padEnd(Math.min(stdout.columns - 2, 90), "─")));
+        say(
           "  " +
-          clean(model || "No model · /login") +
-          dim(
-            "  ·  " +
-              totals(session).toLocaleString() +
-              " tokens" +
-              (files.length ? "  ·  " + files.length + " attached" : ""),
-          ),
-      );
-      let line = palette ? "/pick" : await ask(blue("  › "));
+            blue(mode) +
+            "  " +
+            clean(model || "No model · /login") +
+            dim(
+              "  ·  " +
+                totals(session).toLocaleString() +
+                " tokens" +
+                (files.length ? "  ·  " + files.length + " attached" : ""),
+            ),
+        );
+      }
+      let line = palette
+        ? "/pick"
+        : ui
+          ? await ui.prompt()
+          : await ask(blue("  › "));
       palette = false;
       if (line === "/pick") {
         const selected = await menu({
@@ -874,6 +930,9 @@ async function main() {
           Object.hasOwn(commands, selected) &&
           ![
             "/new",
+            "/exit",
+            "/auto",
+            "/reasoning",
             "/resume",
             "/model",
             "/help",
@@ -886,17 +945,22 @@ async function main() {
             "/changes",
           ].includes(selected)
         ) {
+          if (ui) {
+            ui.prefill(selected + " ");
+            continue;
+          }
           const answer = ask(blue("  › "));
           rl.write(selected + " ");
           line = await answer;
         } else line = selected;
       }
-      while (line.endsWith("\\"))
+      while (!ui && line.endsWith("\\"))
         line = line.slice(0, -1) + "\n" + (await ask(dim("  │ ")));
       if (!line) continue;
       if (!line.startsWith("/")) {
         if (!model) model = await login();
         if (model) await send(line);
+        else ui?.prefill(line);
         continue;
       }
       const [name, ...rest] = line.split(" "),
@@ -949,6 +1013,8 @@ async function main() {
         const list = sessions(root).map(
           (s) => s.id.slice(0, 8) + "  " + s.title,
         );
+        if (!arg && !list.length)
+          say("There are no saved conversations in this folder yet.");
         const value = arg || (list.length && (await choose("Sessions", list)));
         if (value) {
           session = resume(value.split(" ")[0]);
@@ -997,6 +1063,7 @@ async function main() {
       } else if (name === "/skill") {
         if (!model) model = await login();
         if (model) await send(line);
+        else ui?.prefill(line);
       } else if (name === "/learn") {
         if (!arg) throw Error("Use /learn NAME to draft a personal skill.");
         if (!model) throw Error("Choose a model first with /login.");
@@ -1036,8 +1103,10 @@ async function main() {
 try {
   await main();
 } catch (e) {
+  ui?.close();
   stderr.write(clean(e.message) + "\n");
   process.exitCode = 1;
 } finally {
+  ui?.close();
   rl?.close();
 }
