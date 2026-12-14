@@ -15,7 +15,7 @@ Atlas is a personal AI assistant for macOS, Windows and Linux. Give it a folder,
 
 ## Install Atlas 1.0.0
 
-**[Download Atlas](https://github.com/gh0st359/atlas/releases/tag/untagged-60773803ddc6067b467d)** · [Release notes](docs/releases/1.0.0.md) · [SHA-256 checksums](docs/releases/1.0.0-SHA256SUMS)
+**[Download Atlas](https://github.com/gh0st359/atlas/releases/tag/untagged-2956ee0308273772360b)** · [Release notes](docs/releases/1.0.0.md) · [SHA-256 checksums](docs/releases/1.0.0-SHA256SUMS)
 
 The downloads are in a private draft. GitHub requires repository write access to see it. The desktop and portable terminal apps include their runtimes.
 

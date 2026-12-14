@@ -16,8 +16,10 @@ With Git access to the repository, npm and Node.js 24, you can build the same ve
 git clone --depth 1 --branch v1.0.0 https://github.com/gh0st359/atlas.git atlas-1.0.0 && bash atlas-1.0.0/scripts/install-mac.sh
 ```
 
-Starting with 1.0, the script builds and verifies a local copy under **Home → Applications** with the version in its name. It refuses to overwrite an existing install. For earlier source revisions run `npm ci && npx install-electron --no && npm run desktop`. For the CLI, run `npm install --global git+https://github.com/gh0st359/atlas.git` and start `atlas`.
+Starting with 1.0, the script builds and verifies a local copy under **Home → Applications** with the version in its name. It refuses to overwrite an existing install. For earlier source revisions run `npm ci && npx install-electron --no && npm run desktop`. For the CLI, run `npm install --global git+https://github.com/gh0st359/atlas.git#v1.0.0` and start `atlas`.
 
 ## Verification
+
+For Atlas 1.0.0, a [macOS 15 Apple Silicon runner](https://github.com/gh0st359/atlas/actions/runs/49327667202) downloaded the actual DMG and CLI archive from GitHub. It checked both files against the [versioned checksums](releases/1.0.0-SHA256SUMS). Both the app copied out of the DMG and the locally built app passed the desktop tests. The portable CLI passed the Keychain, terminal and streaming tests. This automated download does not reproduce browser quarantine or establish Apple publisher trust.
 
 Native CI verifies the disk image checksum, mounts read-only, copies Atlas to a path with spaces, unmounts, checks the version, CPU and nested code signatures, then runs the desktop acceptance suite against that copy. The publisher build also requires Gatekeeper and notarization checks.

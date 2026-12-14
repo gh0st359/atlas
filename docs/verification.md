@@ -2,15 +2,17 @@
 
 ## Version 1.0.0
 
-[Release notes](releases/1.0.0.md) · [Checksums](releases/1.0.0-SHA256SUMS) · [Native jobs](https://github.com/gh0st359/atlas/actions/runs/49211871382) · [Draft assembly](https://github.com/gh0st359/atlas/actions/runs/49326215586) · [Portable acceptance jobs](https://github.com/gh0st359/atlas/actions/runs/49326208595)
+[Release notes](releases/1.0.0.md) · [Checksums](releases/1.0.0-SHA256SUMS) · [Native jobs](https://github.com/gh0st359/atlas/actions/runs/49211871382) · [Draft assembly](https://github.com/gh0st359/atlas/actions/runs/49326215586) · [Portable acceptance jobs](https://github.com/gh0st359/atlas/actions/runs/49328163839)
 
-The [v1.0.0 tag](https://github.com/gh0st359/atlas/tree/v1.0.0) identifies build revision `54e644bc32ee5a663313ff07c271df1de0955977`. All four native jobs passed. The release has eight desktop packages, four portable archives and SHA256SUMS. A separate download of each of the thirteen assets matched the size and SHA-256 supplied by GitHub. The [integrity verifier](../scripts/verify-release.mjs) checks the tag, revision, native job results, package names and complete manifest. The publisher check rejects this internal release because it lacks Apple notarization and Windows Authenticode signing.
+The [v1.0.0 tag](https://github.com/gh0st359/atlas/tree/v1.0.0) identifies build revision `54e644bc32ee5a663313ff07c271df1de0955977`. All four native jobs and all four archive acceptance jobs passed. The second suite extracted the shipped CLI, checked its runtime architecture and version, and exercised native credential storage on each platform. It used macOS 15 for Apple Silicon. The release has eight desktop packages, four portable archives and SHA256SUMS. A separate download of each of the thirteen assets matched the size and SHA-256 supplied by GitHub. The [integrity verifier](../scripts/verify-release.mjs) checks the tag, revision, native job results, package names and complete manifest. The publisher check rejects this internal release because it lacks Apple notarization and Windows Authenticode signing.
 
 | Target | Installed application check |
 | --- | --- |
 | Apple Silicon and Intel macOS | Verified the disk image. Mounted it read-only, copied the app to a path containing spaces and ejected the disk. Checked the version, CPU architecture and nested signatures before running the app tests. |
 | Windows x64 | Ran the NSIS installer for the current user, then tested the installed executable. |
 | Linux x64 | Extracted the AppImage, then tested its bundled executable. |
+
+An [Apple Silicon test on macOS 15](https://github.com/gh0st359/atlas/actions/runs/49327667202) downloaded the DMG and portable CLI from the draft. The local source installer, app copied from the DMG, native Keychain operations and streamed terminal all passed. The original native build used macOS 26 on Apple Silicon. The Linux AppImage downloaded from the draft separately passed the packaged desktop tests after extraction. Browser quarantine and consumer Gatekeeper policy require separate testing.
 
 The tagged test suite has 64 tests. The maintenance checkout adds three tests for incomplete downloads, unexpected assets and missing signing steps. All 67 passed on Linux. The package audit reported no known production dependency vulnerabilities at test time. The [refactor exercise](results/refactor-1.0.0.json) changed 73 of 74 files, checked 216 outputs, reported no diagnostics and restored every original byte. These checks exercise specific workflows. They do not establish market rankings.
 
