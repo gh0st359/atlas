@@ -13,23 +13,32 @@ Atlas is a personal AI assistant for macOS, Windows and Linux. Give it a folder,
 
 [Watch a mission and refactor](docs/mission-and-refactor.mp4) · [See local repair](docs/local-repair.mp4) · [Workflow guide](docs/workflows.md) · [Test results](docs/verification.md)
 
-## Install
+## Install Atlas 1.0.0
 
-Run `atlas doctor` for an offline installation check. See [building and verifying packages](docs/distribution.md) for distribution checks and publisher signing.
+**[Download Atlas](https://github.com/gh0st359/atlas/releases/tag/untagged-60773803ddc6067b467d)** · [Release notes](docs/releases/1.0.0.md) · [SHA-256 checksums](docs/releases/1.0.0-SHA256SUMS)
 
-**Mac users** · Avoid the 0.4.0 disk images. We reproduced a code signature failure on Apple Silicon. See [Mac installation and verification](docs/mac.md) for a local build. [Private releases](https://github.com/gh0st359/atlas/releases) require repository write access.
+The downloads are in a private draft. GitHub requires repository write access to see it. The desktop and portable terminal apps include their runtimes.
 
-For the CLI, use **Node.js 22.19+** (24 LTS recommended), npm and Git authenticated for this private repository. Run this in Terminal or PowerShell.
+| Your computer | Desktop file ending | Portable CLI file ending |
+| --- | --- | --- |
+| Apple Silicon Mac | `mac-arm64.dmg` | `darwin-arm64.tar.gz` |
+| Intel Mac | `mac-x64.dmg` | `darwin-x64.tar.gz` |
+| Windows | `win-x64.exe` | `win32-x64.zip` |
+| Linux | `linux-x86_64.AppImage` | `linux-x64.tar.gz` |
+
+**Mac users** · Replace the 0.4.0 disk images. Their app signatures were invalid. The new Mac apps have ad-hoc signatures for private testing. Apple hasn't notarized these downloads, and Gatekeeper may still block them. See [Mac installation](docs/mac.md) for the local build option. Windows packages lack a publisher signature.
+
+**Desktop** · Open a folder, choose **Select model** and try **Make a plan**. You can see your version and processor type in **Settings**.
+
+**Terminal** · Extract a portable archive and add its Atlas folder to your PATH. With Git access to this repository, npm and Node.js 22.19 or newer, you can also install the CLI in one line.
 
 ```sh
-npm install --global git+https://github.com/gh0st359/atlas.git
+npm install --global git+https://github.com/gh0st359/atlas.git#v1.0.0
 ```
 
-Open the folder you want to work in and run **`atlas`**. Connect a provider, choose a local model, or explore first. Type a task in the bottom bar and watch the answer arrive. Press **Ctrl K** to find files, commands, models and previous conversations. [Terminal controls](docs/terminal.md). Run the same install command again to update. Remove with `npm uninstall -g @gh0st359/atlas`. Your local sessions stay in your home folder.
+Run **`atlas`** in the folder you want to work in. Connect a provider, choose a local model, or explore first. Type a task in the bottom bar and watch the answer arrive. **Ctrl K** opens commands, files, models and earlier conversations. Use `atlas doctor` for an offline installation check. [Terminal controls](docs/terminal.md)
 
-**Portable CLI** · Download an Atlas-CLI archive from the [private builds](https://github.com/gh0st359/atlas/actions/workflows/desktop.yml). Extract the entire archive and add the extracted Atlas directory to your PATH. Run `atlas` in any project. The archive includes Node, so the CLI can run offline with a local model server.
-
-**Desktop** · Download the appropriate package from the [private builds](https://github.com/gh0st359/atlas/actions/workflows/desktop.yml). Open the folder you want Atlas to work in, click **Select model**, then try **Make a plan**. The app includes its runtime. Development packages lack publisher signing and notarization. If your OS policy requires signed applications, use a trusted development checkout or your organization's signing process.
+To update, repeat the install command with the new version tag. Uninstall with `npm uninstall --global @gh0st359/atlas`. Your local sessions stay in your home folder.
 
 ![Atlas streaming a checklist from an attached itinerary with a local model in Chat mode](docs/terminal.png)
 
@@ -168,6 +177,6 @@ npm run package:cli
 
 The CLI entry point is `bin/atlas.js`. The shared engine is in `src/`. The Electron main process owns tool execution and secrets, with an isolated renderer and a narrow IPC bridge. The integration tests use a loopback HTTP fixture, a stdio MCP server and temporary workspaces. No paid API account is required. The desktop test needs a display and uses a test-only Chromium sandbox flag. On headless Linux with Xvfb, run `xvfb-run -a npm run test:desktop`.
 
-Packaging builds for the host in `release/`. The manual [desktop workflow](.github/workflows/desktop.yml) builds on native runners, including both Intel and Apple Silicon Mac targets. It exercises the unpacked application, checks the portable CLI and uploads private artifacts. The separate archive workflow can collect a successful build into an unpublished private draft with SHA-256 checksums.
+Packaging builds for the host in `release/`. The manual [native workflow](.github/workflows/desktop.yml) tests the installed Windows app, the app copied from each Mac disk image and the extracted Linux AppImage. See [building and verifying packages](docs/distribution.md) for the release checks, publisher signing and private draft process.
 
 **Proprietary and confidential.** See [LICENSE](LICENSE). Third-party components retain their own licenses. Desktop builds include third-party notices.

@@ -6,6 +6,10 @@ on:
         type: string
         description: Private release version, for example 1.0.0
         required: true
+      sequoia:
+        type: boolean
+        description: Test Apple Silicon on macOS 15
+        default: false
       publisher:
         type: boolean
         description: Require notarization and Gatekeeper acceptance
@@ -15,7 +19,7 @@ permissions:
 jobs:
   download:
     if: github.ref == 'refs/heads/main' && github.event.repository.private
-    runs-on: macos-latest
+    runs-on: ${{ inputs.sequoia && 'macos-15' || 'macos-latest' }}
     timeout-minutes: 20
     # GitHub requires push access to list private draft releases.
     permissions:
@@ -40,14 +44,15 @@ jobs:
           sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$VERSION" --jq .object.sha)
           [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
           echo "REVISION=$sha" >> "$GITHUB_ENV"
-          name="Atlas-$VERSION-mac-arm64.dmg"
-          asset=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -er --arg version "v$VERSION" --arg sha "$sha" --arg name "$name" '
-            [.[] | select(.tag_name==$version and .target_commitish==$sha and .draft)
-            | .assets[] | select(.name==$name and .state=="uploaded")] |
-            if length==1 then .[0].id else error("Missing unique draft asset") end')
-          [[ "$asset" =~ ^[0-9]+$ ]]
-          gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$asset" > "$RUNNER_TEMP/$name"
-          node scripts/verify-release.mjs --version "$VERSION" --file "$RUNNER_TEMP/$name"
+          for name in "Atlas-$VERSION-mac-arm64.dmg" "Atlas-CLI-$VERSION-darwin-arm64.tar.gz"; do
+            asset=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -er --arg version "v$VERSION" --arg sha "$sha" --arg name "$name" '
+              [.[] | select(.tag_name==$version and .target_commitish==$sha and .draft)
+              | .assets[] | select(.name==$name and .state=="uploaded")] |
+              if length==1 then .[0].id else error("Missing unique draft asset") end')
+            [[ "$asset" =~ ^[0-9]+$ ]]
+            gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$asset" > "$RUNNER_TEMP/$name"
+            node scripts/verify-release.mjs --version "$VERSION" --file "$RUNNER_TEMP/$name"
+          done
       - uses: actions/checkout@v7
         with:
           ref: ${{ env.REVISION }}
@@ -63,3 +68,16 @@ jobs:
         env:
           KIND: ${{ inputs.publisher && 'developer-id' || 'private' }}
         run: bash scripts/verify-mac.sh "$RUNNER_TEMP/Atlas-$VERSION-mac-arm64.dmg" "$VERSION" "$KIND"
+      - name: Exercise the downloaded CLI with macOS Keychain
+        working-directory: source
+        run: |
+          mkdir "User Apps"
+          tar -xf "$RUNNER_TEMP/Atlas-CLI-$VERSION-darwin-arm64.tar.gz" -C "User Apps"
+          pass=$(openssl rand -hex 24)
+          chain="$RUNNER_TEMP/atlas-download.keychain-db"
+          security create-keychain -p "$pass" "$chain"
+          security unlock-keychain -p "$pass" "$chain"
+          security list-keychains -d user -s "$chain"
+          security default-keychain -d user -s "$chain"
+          "User Apps/Atlas/runtime/node" test/distribution.mjs
+          ATLAS_TEST_BIN="$PWD/User Apps/Atlas/atlas" python3 test/terminal.py

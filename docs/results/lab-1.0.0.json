@@ -1,0 +1,107 @@
+{
+  "name": "Meeting notes",
+  "digest": "0521995815c5c365ec4bbfd591e2685f7142b08c991aab32caa32fd0edd224a0",
+  "rounds": 2,
+  "spent": 362,
+  "variants": [
+    {
+      "id": "model-1",
+      "model": "local/Qwen3-0.6B",
+      "instruction": "Return only the requested information, in the requested format."
+    }
+  ],
+  "rows": [
+    {
+      "id": "owner",
+      "variant": "model-1",
+      "round": 1,
+      "heldOut": false,
+      "passed": true,
+      "tokens": 54,
+      "text": "Maya",
+      "usd": null,
+      "errors": [],
+      "ms": 1015
+    },
+    {
+      "id": "cost",
+      "variant": "model-1",
+      "round": 1,
+      "heldOut": false,
+      "passed": false,
+      "tokens": 76,
+      "text": "```json\n{\n  \"total\": 50 - 5\n}\n```",
+      "usd": null,
+      "errors": [
+        "Missing 45",
+        "Invalid JSON"
+      ],
+      "ms": 1553
+    },
+    {
+      "id": "deadline",
+      "variant": "model-1",
+      "round": 1,
+      "heldOut": true,
+      "passed": true,
+      "tokens": 51,
+      "text": "Friday",
+      "usd": null,
+      "errors": [],
+      "ms": 387
+    },
+    {
+      "id": "owner",
+      "variant": "model-1",
+      "round": 2,
+      "heldOut": false,
+      "passed": true,
+      "tokens": 54,
+      "text": "Maya",
+      "usd": null,
+      "errors": [],
+      "ms": 171
+    },
+    {
+      "id": "cost",
+      "variant": "model-1",
+      "round": 2,
+      "heldOut": false,
+      "passed": false,
+      "tokens": 76,
+      "text": "```json\n{\n  \"total\": 50 - 5\n}\n```",
+      "usd": null,
+      "errors": [
+        "Missing 45",
+        "Invalid JSON"
+      ],
+      "ms": 998
+    },
+    {
+      "id": "deadline",
+      "variant": "model-1",
+      "round": 2,
+      "heldOut": true,
+      "passed": true,
+      "tokens": 51,
+      "text": "Friday",
+      "usd": null,
+      "errors": [],
+      "ms": 116
+    }
+  ],
+  "scores": [
+    {
+      "id": "model-1",
+      "model": "local/Qwen3-0.6B",
+      "passed": 4,
+      "total": 6,
+      "holdout": 2,
+      "errors": 0,
+      "medianMs": 998,
+      "tokens": 362,
+      "usd": null,
+      "costPerPass": null
+    }
+  ]
+}

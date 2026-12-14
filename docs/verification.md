@@ -1,5 +1,40 @@
 # Verifying Atlas
 
+## Version 1.0.0
+
+[Release notes](releases/1.0.0.md) · [Checksums](releases/1.0.0-SHA256SUMS) · [Native jobs](https://github.com/gh0st359/atlas/actions/runs/49211871382) · [Draft assembly](https://github.com/gh0st359/atlas/actions/runs/49326215586) · [Portable acceptance jobs](https://github.com/gh0st359/atlas/actions/runs/49326208595)
+
+The [v1.0.0 tag](https://github.com/gh0st359/atlas/tree/v1.0.0) identifies build revision `54e644bc32ee5a663313ff07c271df1de0955977`. All four native jobs passed. The release has eight desktop packages, four portable archives and SHA256SUMS. A separate download of each of the thirteen assets matched the size and SHA-256 supplied by GitHub. The [integrity verifier](../scripts/verify-release.mjs) checks the tag, revision, native job results, package names and complete manifest. The publisher check rejects this internal release because it lacks Apple notarization and Windows Authenticode signing.
+
+| Target | Installed application check |
+| --- | --- |
+| Apple Silicon and Intel macOS | Verified the disk image. Mounted it read-only, copied the app to a path containing spaces and ejected the disk. Checked the version, CPU architecture and nested signatures before running the app tests. |
+| Windows x64 | Ran the NSIS installer for the current user, then tested the installed executable. |
+| Linux x64 | Extracted the AppImage, then tested its bundled executable. |
+
+The tagged test suite has 64 tests. The maintenance checkout adds three tests for incomplete downloads, unexpected assets and missing signing steps. All 67 passed on Linux. The package audit reported no known production dependency vulnerabilities at test time. The [refactor exercise](results/refactor-1.0.0.json) changed 73 of 74 files, checked 216 outputs, reported no diagnostics and restored every original byte. These checks exercise specific workflows. They do not establish market rankings.
+
+### Terminal and model behavior
+
+- The [terminal test](../test/terminal.py) runs Atlas in a real pseudo-terminal. A loopback provider withholds the rest of its response until the first text is visible. The test also exercises setup, multi-line paste, keyboard navigation and terminal restoration. The same test passed using the tag-based global npm installation and the downloaded Linux CLI archive extracted to a path containing spaces.
+- The downloaded Linux portable runtime passed [the distribution suite](../test/distribution.mjs) in a temporary Secret Service session. It wrote and read a Word document, repaired a file, reversed the edit, inspected source code, processed a queued mission and stored, retrieved and removed a synthetic key.
+- A local Qwen3 0.6B Q8 model served through llama.cpp b13171 repeatedly chose a planning tool when asked to make a checklist from a short itinerary. Atlas now withholds the planning tool after a planning-only response and stops a model that insists on repeating it. In [Chat mode](terminal.md) the same prompt and file produced all three correct times in one response. The terminal image in the README is a rendering of the captured terminal cells from that run. The server and model weights are separate from Atlas.
+- The same small model passed four of six scored responses across two rounds of the [meeting notes suite](../examples/lab.json). Both failures were malformed JSON containing an unevaluated subtraction. See the [recorded Lab results](results/lab-1.0.0.json). The sample illustrates how checks catch errors. It is too small to measure comparative model quality.
+
+### Changes since 0.4
+
+| Version | Main change |
+| --- | --- |
+| [0.5](https://github.com/gh0st359/atlas/commit/464ad5e) | Workspace knowledge, model routing and usage |
+| [0.6](https://github.com/gh0st359/atlas/commit/7d68442) | Specialist teams, persistent worker and recovery |
+| [0.7](https://github.com/gh0st359/atlas/commit/49dbccf) | Browser workflows, screenshot comparison and window capture |
+| [0.8](https://github.com/gh0st359/atlas/commit/2836df2) | Document workbench, Word export and language servers |
+| [0.8.1](releases/0.8.1.md) | Mac package integrity fix and copied-app tests |
+| [0.9](releases/0.9.0.md) | Full-screen terminal, Lab, workflow templates and the local mission API |
+| [1.0](releases/1.0.0.md) | Chat mode, offline diagnostics, version checks, installer acceptance and opt-in publisher signing |
+
+**Historical Mac warning** · The original 0.4.0 Apple Silicon disk image matched its checksum, but the app inside failed signature verification and Gatekeeper assessment. [Reproduction on Apple Silicon](https://github.com/gh0st359/atlas/actions/runs/49209576649). Do not use those disk images. The older checks below did not verify the signature of a copied app.
+
 ## Version 0.4 checks
 
 The [native workflow](https://github.com/gh0st359/atlas/actions/runs/49143570618) builds [9e50a87](https://github.com/gh0st359/atlas/commit/9e50a8711e9c74365b107969e09162275f8b2a06). The 45 engine and CLI tests include mission scheduling, cancellation from another client, retaining completed stages on resume, advisory limits, staged verification, compiler operations, skill drafting, local conversation search, history conflicts and grouped restores. Desktop tests cover both the source application and packaged executable. Model-dependent tests here use a loopback service or a controlled adapter.

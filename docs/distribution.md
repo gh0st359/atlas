@@ -19,3 +19,21 @@ Configure encrypted GitHub Actions secrets in a protected repository. Never comm
 - **Linux** packages ship with SHA-256 checksums. The checksum detects a damaged download. Authenticate its source separately.
 
 Do not distribute a private testing build as publisher signed. A successful direct launch on a build runner cannot establish how a separately downloaded application will be treated under each user's device policy.
+
+## Check a private draft
+
+Push the lightweight version tag at the commit that passed the native workflow. For example, Atlas 1.0.0 uses tag `v1.0.0` on `54e644b`. Keep the draft pointed at the complete build SHA. If GitHub restricts draft creation for a past workflow revision, create a draft named **Atlas X.Y.Z** at that SHA, then run **Collect private desktop packages** again. It checks existing files and refuses to overwrite a conflicting digest.
+
+Keep the verified SHA256SUMS under `docs/releases/X.Y.Z-SHA256SUMS`. With GitHub CLI authenticated, run the verifier from the current maintenance checkout. Substitute the appropriate version and native build ID.
+
+```sh
+node scripts/verify-release.mjs --version 1.0.0 --build 49211871382
+```
+
+This checks the target revision, Git tag, four successful native jobs, all twelve expected package names and hashes, and the hash of SHA256SUMS. Add `--publisher` to require the Apple notarization and Windows signing jobs as well. The private 1.0.0 build deliberately fails the publisher check. A downloaded file can be checked offline against the repository copy of the manifest.
+
+```sh
+node scripts/verify-release.mjs --version 1.0.0 --file ~/Downloads/Atlas-1.0.0-mac-arm64.dmg
+```
+
+The manual **Check the Mac download and local installer** workflow accepts a version like `1.0.0`. It downloads the Apple Silicon disk image and portable CLI directly from the private draft, checks their pinned hashes and tests the source installer, the mounted copy and the CLI separately. The Sequoia input selects macOS 15 for testing on an earlier OS. Enable its publisher input only for a Developer ID build.
