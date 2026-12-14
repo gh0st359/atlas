@@ -79,6 +79,10 @@ const help =
   "\n" +
   "  atlas                       Start an interactive session\n" +
   '  atlas "task"                Run once (also accepts stdin)\n' +
+  "  atlas lab run|improve FILE  Score examples with -m provider/model and --runs N\n" +
+  "  atlas lab list|show|adopt   Review results or save an improved skill\n" +
+  "  atlas plugin list|install|remove   Reusable workflow templates\n" +
+  "  atlas serve                 Local mission API (--port 7731)\n" +
   "  atlas mind add|list|find|pin|forget|embed   Workspace knowledge\n" +
   "  atlas route set quick provider/model    Also deep, code, vision, fallback\n" +
   "  atlas route test TASK       Preview routing. Use -m auto to enable\n" +
@@ -309,6 +313,8 @@ async function main() {
   const { values: o, positionals: a } = parseArgs({
     allowPositionals: true,
     options: {
+      plugin: { type: "string" },
+      port: { type: "string" },
       plain: { type: "boolean" },
       help: { type: "boolean", short: "h" },
       version: { type: "boolean", short: "v" },
@@ -368,6 +374,100 @@ async function main() {
         ),
       );
     else say(clean(JSON.stringify(data, null, 2)));
+  }
+  if (cmd === "plugin") {
+    const { plugins, plugin, inspectPlugin, updatePlugin } =
+      await import("../src/plugins.js");
+    if (!arg || arg === "list")
+      return reportData(
+        plugins().map(({ name, version, digest }) => ({
+          name,
+          version,
+          digest,
+        })),
+      );
+    if (!["install", "remove", "show"].includes(arg))
+      throw Error("Use plugin install FILE, list, show NAME or remove NAME.");
+    const item = arg === "install" ? inspectPlugin(root, a[2]) : plugin(a[2]);
+    if (arg === "show" || !o.apply) return reportData(item);
+    return reportData(updatePlugin(item, arg === "remove"));
+  }
+  if (cmd === "serve") {
+    const { serve } = await import("../src/service.js");
+    const server = await serve(root, {
+      port: Number(o.port ?? 7731),
+      model: o.model?.at(-1) || catalog().selected,
+      tokens: Number(o.tokens || 30000),
+    });
+    say(
+      "Atlas · " +
+        server.url +
+        " · Run atlas worker start to process queued missions.",
+    );
+    process.once("SIGINT", server.close);
+    process.once("SIGTERM", server.close);
+    return;
+  }
+  if (cmd === "lab") {
+    const { experiments, experiment, adopt, evaluate } =
+      await import("../src/lab.js");
+    if (!arg || arg === "list") return reportData(experiments(root));
+    if (arg === "show" || (arg === "adopt" && !o.apply))
+      return reportData(experiment(root, a[2]));
+    if (arg === "adopt") return reportData({ file: adopt(root, a[2], a[3]) });
+    if (!["run", "improve"].includes(arg) || !a[2])
+      throw Error(
+        "Use atlas lab run FILE, improve FILE, show ID, list or adopt ID NAME --apply.",
+      );
+    const stop = new AbortController();
+    const abort = () => stop.abort();
+    process.once("SIGINT", abort);
+    try {
+      const run = await evaluate(root, {
+        name: a[2],
+        models: o.model || [catalog().selected],
+        rounds: Number(o.runs || 1),
+        tokens: Number(o.tokens || 60000),
+        improve: arg === "improve",
+        signal: stop.signal,
+        emit: (e) => {
+          if (!o.json)
+            say(
+              dim(
+                e.finished +
+                  "/" +
+                  e.total +
+                  "  " +
+                  clean(e.result.id) +
+                  " · " +
+                  (e.result.passed ? "passed" : "failed"),
+              ),
+            );
+        },
+      });
+      reportData(
+        o.json
+          ? run
+          : {
+              id: run.id,
+              scores: run.scores,
+              status: run.status,
+              error: run.error,
+              proposal: run.proposal,
+              eligible: run.eligible,
+            },
+      );
+      if (
+        run.status !== "done" ||
+        run.rows.some(
+          (r) => !r.passed && (arg === "run" || r.variant === "candidate"),
+        )
+      )
+        process.exitCode = 2;
+      return;
+    } finally {
+      process.off("SIGINT", abort);
+    }
   }
   async function mind(query) {
     const facts = await retrieve(root, query);

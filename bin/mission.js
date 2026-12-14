@@ -139,7 +139,13 @@ export async function missions(
   if (op === "run" && o.after)
     throw Error("Use atlas mission queue with --after");
   if (o.every && !o.runs) throw Error("Specify --runs to bound recurring work");
-  const custom = o.flow ? JSON.parse(read(root, o.flow)) : undefined;
+  if (o.plugin && (o.flow || o.workflow))
+    throw Error("Choose a single plugin or workflow.");
+  const custom = o.plugin
+    ? (await import("../src/plugins.js")).plugin(o.plugin)
+    : o.flow
+      ? JSON.parse(read(root, o.flow))
+      : undefined;
   if (o.flow && !Array.isArray(custom?.stages))
     throw Error("Workflow JSON needs a stages array.");
   const job = enqueue(root, {

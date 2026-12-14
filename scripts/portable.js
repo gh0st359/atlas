@@ -25,6 +25,7 @@ try {
     "README.md",
     "LICENSE",
     "docs",
+    "examples",
     "THIRD-PARTY-NOTICES.txt",
   ]) {
     fs.cpSync(item, path.join(stage, item), { recursive: true });

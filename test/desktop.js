@@ -27,22 +27,26 @@ const server = http.createServer(async (req, res) => {
   const learning = JSON.parse(body)
     .messages.at(-1)
     .content.startsWith("Summarize this session");
-  const delta = learning
-    ? { content: "# Welcome files\nReview the wording first." }
-    : done
-      ? { content: "Saved **hello.txt**." }
-      : {
-          tool_calls: [
-            {
-              index: 0,
-              id: "call_1",
-              function: {
-                name: "write",
-                arguments: '{"path":"hello.txt","content":"Welcome to Atlas"}',
-              },
-            },
-          ],
-        };
+  const delta =
+    JSON.parse(body).messages.at(-1).content === "Which month?"
+      ? { content: "June" }
+      : learning
+        ? { content: "# Welcome files\nReview the wording first." }
+        : done
+          ? { content: "Saved **hello.txt**." }
+          : {
+              tool_calls: [
+                {
+                  index: 0,
+                  id: "call_1",
+                  function: {
+                    name: "write",
+                    arguments:
+                      '{"path":"hello.txt","content":"Welcome to Atlas"}',
+                  },
+                },
+              ],
+            };
   res.writeHead(200, { "content-type": "text/event-stream" });
   res.end(
     "data: " +
@@ -58,7 +62,7 @@ const app = await _electron.launch({
     process.env.ATLAS_EXEC || createRequire(import.meta.url)("electron"),
   args: [
     ...(process.env.ATLAS_EXEC ? [] : ["desktop/main.js"]),
-    "--no-sandbox",
+    ...(process.platform === "linux" ? ["--no-sandbox"] : []),
     "--disable-gpu",
   ],
   env: { ...process.env, ATLAS_HOME: state },
@@ -142,6 +146,20 @@ try {
     .fill("http://127.0.0.1:" + server.address().port);
   await page.getByPlaceholder("Enter model name").fill("atlas-test");
   await button("Use model").click();
+  fs.mkdirSync(path.join(root, "examples"));
+  fs.writeFileSync(
+    path.join(root, "examples/lab.json"),
+    JSON.stringify({
+      name: "Extract dates",
+      cases: [{ id: "month", prompt: "Which month?", exact: "June" }],
+    }),
+  );
+  await button("Intelligence").click();
+  await button("Lab").click();
+  await button("Run checks").click();
+  await page.getByText("1 / 1", { exact: true }).waitFor();
+  await shot("lab");
+  await button("Back to session").click();
   await page.locator("textarea").fill("Write welcome file");
   await button("Send").click();
   await button("Allow once").waitFor();

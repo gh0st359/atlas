@@ -1,0 +1,9 @@
+{
+  "name":"decisions",
+  "version":"1.0.0",
+  "stages":[
+    {"id":"Evidence","prompt":"Find project decisions related to the question. Record source filenames and dates."},
+    {"id":"Questions","prompt":"Find contradictions and unresolved questions. Cite sources."},
+    {"id":"Brief","needs":["Evidence","Questions"],"prompt":"Summarize what was decided, what changed, and who needs to follow up."}
+  ]
+}

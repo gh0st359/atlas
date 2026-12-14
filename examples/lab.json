@@ -1,0 +1,9 @@
+{
+  "name": "Meeting notes",
+  "instruction": "Return only the requested information, in the requested format.",
+  "cases": [
+    {"id":"owner","prompt":"Who will call the printer? Maya will call the printer. Luis will order paper. Give only the first name.","exact":"Maya"},
+    {"id":"cost","prompt":"Write JSON with a total key. We spent $50 on lunch and received a $5 refund. Use the net dollar amount as a number.","includes":["total","45"],"json":true},
+    {"id":"deadline","heldOut":true,"prompt":"We originally agreed on Monday. The final decision moved the delivery to Friday. Give only the final weekday.","exact":"Friday"}
+  ]
+}

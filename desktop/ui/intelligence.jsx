@@ -1,3 +1,4 @@
+import { Lab } from "./lab";
 import React, { useState, useEffect, useRef } from "react";
 import { X, PanelLeft, Brain, Pin, Trash2, ArrowUpRight } from "lucide-react";
 import { Btn } from "./panels";
@@ -70,12 +71,13 @@ export function Intelligence({ d, act, error, auto, useAuto, ...shell }) {
     const t = setTimeout(refresh, 190);
     return () => clearTimeout(t);
   }, [query]);
-  const names = ["Memory", "Routing", "Usage"];
+  const names = ["Memory", "Routing", "Usage", "Lab"];
   return (
     <Studio title="Intelligence" {...shell}>
       <h1>Intelligence</h1>
       <Tabs names={names} tab={tab} set={pick} />
       {(err || error) && <p className="error">{err || error}</p>}
+      {tab === "Lab" && <Lab d={d} />}
       {tab === "Memory" && (
         <>
           <h2>What should Atlas remember?</h2>

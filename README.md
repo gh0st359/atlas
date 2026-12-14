@@ -48,6 +48,10 @@ atlas -c "Turn the open questions into a meeting agenda and save it as agenda.md
 
 Open **Workbench** to read a PDF, Word document, presentation or spreadsheet. Choose **Edit in Workbench** on an answer to revise it and export a Word draft. Use **Visual workspace** to capture a web page or an open window, then decide whether to share the image in chat. See [working with your files](docs/workflows.md#work-on-a-document) for supported formats.
 
+## Try a task before you automate it
+
+Use **Intelligence → Lab** to compare model responses against examples you choose. Check quality, time and costs, then review an improved instruction before saving it as a skill. [Lab, reusable workflows and the local API](docs/lab.md)
+
 ## Missions and code intelligence
 
 Have a team compare quotes, prepare a report or trace a software issue. Choose **Build a team** to let Atlas assign specialists and check their findings. Open **Missions** or run the same workflow from your terminal. A mission can work in the background while you chat. The implementation workflow stages a patch in Arena for separate review and testing.

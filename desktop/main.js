@@ -1,3 +1,4 @@
+import { experiments, experiment, evaluate, adopt } from "../src/lab.js";
 import {
   retrieve,
   usage,
@@ -241,6 +242,30 @@ async function action(_, op, data) {
         })),
         item: id ? capture(root, id) : null,
       };
+    }
+    case "lab": {
+      if (!root || root !== data.root) throw Error("Open the workspace first");
+
+      let result, saved;
+      if (data.action === "run") {
+        active = new AbortController();
+        try {
+          result = await evaluate(root, {
+            name: data.file,
+            models: data.models,
+            rounds: data.rounds,
+            improve: data.improve,
+            signal: active.signal,
+            emit,
+          });
+        } finally {
+          active = null;
+        }
+      } else if (data.id) {
+        if (data.action === "adopt") saved = adopt(root, data.id, data.name);
+        result = experiment(root, data.id);
+      }
+      return { list: experiments(root), result, saved };
     }
     case "intelligence":
       if (!root || root !== data.root) throw Error("Open the workspace first");

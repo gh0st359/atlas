@@ -75,5 +75,8 @@
   "main": "desktop/main.js",
   "optionalDependencies": {
     "@napi-rs/keyring": "2.1.2"
+  },
+  "exports": {
+    "./client": "./src/client.js"
   }
 }
