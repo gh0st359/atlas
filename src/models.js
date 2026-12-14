@@ -263,13 +263,13 @@ export function headers(p) {
   else if (p.key) auth = { Authorization: "Bearer " + p.key };
   return { "Content-Type": "application/json", ...auth, ...p.headers };
 }
-export async function discover(id) {
+export async function discover(id, signal = AbortSignal.timeout(15000)) {
   const p = registry().get(id);
   if (!p?.baseUrl) throw Error("Enter the model ID manually.");
   reveal(p);
   const res = await fetch(p.baseUrl + "/models", {
     headers: headers(p),
-    signal: AbortSignal.timeout(15000),
+    signal,
     redirect: "error",
   });
   if (!res.ok)
@@ -281,7 +281,14 @@ export async function discover(id) {
   const body = await res.json();
   const names = (body.data || body.models || [])
     .map((m) => m.id || m.name?.replace(/^models\//, ""))
-    .filter(Boolean)
+    .filter(
+      (s) =>
+        typeof s === "string" &&
+        s.length > 0 &&
+        s.length < 500 &&
+        !/\p{Cc}/u.test(s),
+    )
+    .slice(0, 5000)
     .sort();
   if (!names.length) throw Error("No models found");
   configure((c) => {

@@ -7,7 +7,7 @@ kind=$3
 dir=$(mktemp -d)
 mount="$dir/volume"
 mkdir "$mount"
-trap 'hdiutil detach "$mount" >/dev/null 2>&1 || true; rm -rf "$dir"' EXIT
+trap 'if mount | grep -Fq " on $mount ("; then hdiutil detach "$mount" || exit 1; fi; rm -rf "$dir"' EXIT
 shasum -a 256 "$file"
 hdiutil verify "$file"
 hdiutil attach -readonly -nobrowse -mountpoint "$mount" "$file"

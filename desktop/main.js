@@ -1,3 +1,4 @@
+import pkg from "../package.json" with { type: "json" };
 import { experiments, experiment, evaluate, adopt } from "../src/lab.js";
 import {
   retrieve,
@@ -89,6 +90,8 @@ function switchTo(dir) {
 function snapshot() {
   const c = config();
   return {
+    version: pkg.version,
+    arch: process.arch,
     root,
     session: session && visible(session),
     memory: root ? memory(root) : "",

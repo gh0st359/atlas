@@ -89,7 +89,7 @@ export function webSpec({
     vision: vision === true,
   };
 }
-function browserPath() {
+export function browserPath() {
   const paths =
     process.platform === "darwin"
       ? [

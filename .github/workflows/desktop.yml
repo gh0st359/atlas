@@ -1,10 +1,21 @@
 name: Atlas native builds
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      apple:
+        type: boolean
+        description: Developer ID signing, notarization and Gatekeeper checks for both Macs
+        default: false
+      windows:
+        type: boolean
+        description: Sign and verify Windows packages
+        default: false
 permissions:
   contents: read
 
 jobs:
   package:
+    if: github.ref == 'refs/heads/main' && github.event.repository.private
     strategy:
       fail-fast: false
       matrix:
@@ -13,6 +24,8 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -27,19 +40,65 @@ jobs:
         run: xvfb-run -a npm run test:desktop
       - if: runner.os != 'Linux'
         run: npm run test:desktop
-      - if: runner.os != 'macOS'
+      - if: runner.os == 'Linux' || (runner.os == 'Windows' && !inputs.windows)
         run: npm run package
-      - if: runner.os == 'macOS'
+      - if: runner.os == 'macOS' && !inputs.apple
         name: Ad-hoc sign private Mac application and nested code
         run: npm run package -- -c.mac.identity=- -c.mac.hardenedRuntime=false
+      - if: runner.os == 'macOS' && inputs.apple
+        name: Sign and notarize the app and disk image
+        env:
+          CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -eu
+          : "${CSC_LINK:?}" "${CSC_KEY_PASSWORD:?}" "${APPLE_ID:?}" "${APPLE_APP_SPECIFIC_PASSWORD:?}" "${APPLE_TEAM_ID:?}"
+          npm run package -- -c.forceCodeSigning=true -c.mac.hardenedRuntime=true -c.mac.notarize=true -c.dmg.sign=true
+          xcrun notarytool submit release/*.dmg --apple-id "$APPLE_ID" --password "$APPLE_APP_SPECIFIC_PASSWORD" --team-id "$APPLE_TEAM_ID" --wait
+          xcrun stapler staple release/*.dmg
       - if: runner.os == 'macOS'
-        name: Verify, mount and launch the downloaded Mac application layout
-        run: bash scripts/verify-mac.sh release/*.dmg "$(node -p "require('./package.json').version")" private
+        name: Verify, mount and launch the app copied from the DMG
+        env:
+          KIND: ${{ inputs.apple && 'developer-id' || 'private' }}
+        run: bash scripts/verify-mac.sh release/*.dmg "$(node -p "require('./package.json').version")" "$KIND"
+      - if: runner.os == 'Windows' && inputs.windows
+        name: Sign and verify Windows packages
+        env:
+          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+        run: |
+          if (!$env:WIN_CSC_LINK -or !$env:WIN_CSC_KEY_PASSWORD) { throw 'Missing Windows signing credentials' }
+          npm run package -- -c.forceCodeSigning=true
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          foreach ($file in (Get-Item release/*.exe, release/win-unpacked/Atlas.exe)) {
+            if ((Get-AuthenticodeSignature $file.FullName).Status -ne 'Valid') { throw 'Invalid Authenticode signature' }
+          }
       - if: runner.os == 'Linux'
-        run: xvfb-run -a node scripts/smoke-package.js
+        name: Extract and exercise the AppImage
+        run: |
+          chmod +x release/*.AppImage
+          release/*.AppImage --appimage-extract > /dev/null
+          export ATLAS_EXEC="$PWD/squashfs-root/atlas"
+          xvfb-run -a node scripts/smoke-package.js
       - if: runner.os == 'Windows'
-        run: node scripts/smoke-package.js
+        name: Install the shipped NSIS package and launch the installed copy
+        run: |
+          $dest = Join-Path $env:RUNNER_TEMP 'AtlasInstalled'
+          $installer = (Get-Item release/*.exe).FullName
+          $p = Start-Process -FilePath $installer -ArgumentList "/S /currentuser /D=$dest" -PassThru -Wait
+          if ($p.ExitCode) { throw "Installer exited with $($p.ExitCode)" }
+          $env:ATLAS_EXEC = Join-Path $dest 'Atlas.exe'
+          node scripts/smoke-package.js
       - run: npm run package:cli
+      - if: runner.os != 'Windows'
+        name: Exercise the full-screen terminal from the extracted portable archive
+        run: |
+          mkdir -p "$RUNNER_TEMP/CLI test"
+          tar -xf release/Atlas-CLI-*.tar.gz -C "$RUNNER_TEMP/CLI test"
+          ATLAS_TEST_BIN="$RUNNER_TEMP/CLI test/Atlas/atlas" python3 test/terminal.py
       - uses: actions/upload-artifact@v7
         with:
           name: Atlas-${{ matrix.os }}

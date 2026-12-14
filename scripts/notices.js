@@ -47,6 +47,15 @@ for (const [dir, pkg] of Object.entries(lock)) {
   )
     add(dir);
 }
+const pdfLicenses = "node_modules/unpdf/dist/licenses";
+for (const name of fs.readdirSync(pdfLicenses)) {
+  notices.push(
+    "unpdf · " +
+      name +
+      "\n" +
+      fs.readFileSync(path.join(pdfLicenses, name), "utf8"),
+  );
+}
 fs.writeFileSync(
   "THIRD-PARTY-NOTICES.txt",
   notices.sort().join("\n\n" + "=".repeat(72) + "\n\n"),

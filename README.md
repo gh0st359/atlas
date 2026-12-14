@@ -15,6 +15,8 @@ Atlas is a personal AI assistant for macOS, Windows and Linux. Give it a folder,
 
 ## Install
 
+Run `atlas doctor` for an offline installation check. See [building and verifying packages](docs/distribution.md) for distribution checks and publisher signing.
+
 **Mac users** · Avoid the 0.4.0 disk images. We reproduced a code signature failure on Apple Silicon. See [Mac installation and verification](docs/mac.md) for a local build. [Private releases](https://github.com/gh0st359/atlas/releases) require repository write access.
 
 For the CLI, use **Node.js 22.19+** (24 LTS recommended), npm and Git authenticated for this private repository. Run this in Terminal or PowerShell.

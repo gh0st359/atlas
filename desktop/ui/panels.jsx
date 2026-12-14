@@ -705,6 +705,9 @@ export function Modal({
           {data.servers.join(", ") ||
             "Add trusted servers to your configuration."}
         </small>
+        <h4>
+          Atlas {data.version} · {data.arch}
+        </h4>
         <div className="location">{data.configPath}</div>
       </>
     );

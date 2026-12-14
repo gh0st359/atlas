@@ -1,7 +1,7 @@
 import { stdin, stdout } from "node:process";
 import { emitKeypressEvents } from "node:readline";
 import { filterMenu, frame, safe } from "./screen.js";
-import { catalog, connect } from "../src/models.js";
+import { catalog, connect, discover } from "../src/models.js";
 
 const esc = "\x1b[";
 const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
@@ -517,14 +517,39 @@ export async function setup(t, id, first = false) {
     });
     if (!api) return;
   } else if (!p) throw Error("Unknown provider");
-  const model = await t.pick(
-    {
-      "Choose a model": (p?.models || []).map((s) => ({ title: s, value: s })),
-    },
-    true,
-    "Choose a model or type its exact ID for " +
+  let models = p?.models || [],
+    note =
+      "Choose a model or type its exact ID for " +
       id +
-      ". You can switch later with Ctrl P.",
+      ". You can switch later with Ctrl P.";
+  if (!baseUrl && ["ollama", "lmstudio"].includes(id)) {
+    const ctl = new AbortController();
+    t.begin(null, ctl);
+    t.status = "Checking installed models";
+    t.draw();
+    try {
+      models = await discover(
+        id,
+        AbortSignal.any([ctl.signal, AbortSignal.timeout(3500)]),
+      );
+      note =
+        "Models available on " +
+        p.name +
+        ". Type an exact model ID to use another.";
+    } catch {
+      if (ctl.signal.aborted) return;
+      note =
+        "Could not list local models. Start " +
+        p.name +
+        " and check the model ID. These are suggestions.";
+    } finally {
+      t.finish();
+    }
+  }
+  const model = await t.pick(
+    { "Choose a model": models.map((s) => ({ title: s, value: s })) },
+    true,
+    note,
   );
   if (!model) return;
   let key = "";
@@ -539,7 +564,11 @@ export async function setup(t, id, first = false) {
         "Your key is hidden here and excluded from history. No test prompt is sent.",
       "Connect " + id + " / " + model,
     );
-    if (key === undefined || (!key && !optional)) return;
+    if (key === undefined) return;
+    if (!key && !optional)
+      throw Error(
+        "An API key is required for " + id + ". Use /login to try again.",
+      );
   }
   connect({ id, baseUrl, api, model, key });
   t.hint = "Model saved · Ctrl P to switch";

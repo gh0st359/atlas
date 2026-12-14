@@ -69,6 +69,10 @@ const app = await _electron.launch({
   timeout: 15000,
 });
 try {
+  if (process.env.ATLAS_EXEC) {
+    const shipped = await app.evaluate(({ app }) => app.getVersion());
+    assert.equal(shipped, JSON.parse(fs.readFileSync("package.json")).version);
+  }
   const page = await app.firstWindow({ timeout: 10000 });
   page.setDefaultTimeout(25000);
   page.on("pageerror", (e) => console.error(e));

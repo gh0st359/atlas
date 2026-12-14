@@ -45,7 +45,15 @@ jobs:
             ls "Atlas-CLI-$VERSION-$platform".*
           done
           ls *.exe *.AppImage *mac-arm64.dmg *mac-x64.dmg
+          test "$(find . -maxdepth 1 -name 'Atlas-*' | wc -l)" -eq 12
+          for file in Atlas-*; do
+            case "$file" in
+              Atlas-"$VERSION"-*|Atlas-CLI-"$VERSION"-*) test -s "$file" ;;
+              *) exit 1 ;;
+            esac
+          done
           sha256sum Atlas-* > SHA256SUMS
+          sha256sum -c SHA256SUMS
           gh release create "v$VERSION" --draft --target "$REVISION" --title "Atlas $VERSION" \
-            --notes "Private development build from $GH_REPO@$REVISION. Open a workspace, then choose a model. Mac apps use ad-hoc signing. These internal builds lack publisher signing and notarization. See docs/mac.md for installation. See the repository README for CLI installation. Native test and build run https://github.com/$GH_REPO/actions/runs/$BUILD" \
+            --notes "Private development build from $GH_REPO@$REVISION. Open a workspace, then choose a model. Private testing only. Check the native workflow for signing and notarization status. See docs/mac.md for installation. See the repository README for CLI installation. Native test and build run https://github.com/$GH_REPO/actions/runs/$BUILD" \
             Atlas-* SHA256SUMS

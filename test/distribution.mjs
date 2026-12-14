@@ -37,6 +37,13 @@ try {
   );
   assert.equal(banner.trim(), "atlas " + version);
   fs.mkdirSync(project);
+  if (Number(version.split(".")[0]) >= 1) {
+    assert.equal(JSON.parse(cli("doctor", "--json")).Atlas, version);
+    const notes = "Follow up with Riley on Friday.";
+    fs.writeFileSync(path.join(project, "notes.md"), notes);
+    cli("word", "notes.md", "notes.docx");
+    assert.ok(cli("read", "notes.docx").includes(notes));
+  }
   fs.writeFileSync(source, original);
   fs.writeFileSync(
     path.join(project, "verify.cjs"),

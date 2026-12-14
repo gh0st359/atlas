@@ -44,7 +44,8 @@ def run(cwd, profile, fresh):
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 32, 120, 0, 0))
     env = {k: v for k, v in os.environ.items() if k in ("PATH", "HOME", "TMPDIR", "LANG")}
     env.update(ATLAS_HOME=str(profile), TERM="xterm-256color")
-    proc = subprocess.Popen(["node", binary], env=env, cwd=cwd,
+    launch = [os.environ["ATLAS_TEST_BIN"]] if os.getenv("ATLAS_TEST_BIN") else ["node", binary]
+    proc = subprocess.Popen(launch, env=env, cwd=cwd,
                             stdin=slave, stdout=slave, stderr=slave)
     os.close(slave)
     data = bytearray()

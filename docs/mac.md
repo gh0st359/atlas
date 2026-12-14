@@ -11,10 +11,10 @@ Private builds starting with 0.8.1 have a local (ad-hoc) code signature for inte
 With repository access, Git and Node.js 24, you can run the desktop app from the source revision in the release notes. In a fresh clone, check out that revision, then run the following from the repository.
 
 ```sh
-npm ci && npx install-electron --no && npm run desktop
+bash scripts/install-mac.sh
 ```
 
-For a local .app build, run `npm run package -- --dir -c.mac.identity=- -c.mac.hardenedRuntime=false` and find Atlas.app under release. For the CLI, run `npm install --global git+https://github.com/gh0st359/atlas.git` and start `atlas`.
+Starting with 1.0, the script builds and verifies a local copy under **Home → Applications** with the version in its name. It refuses to overwrite an existing install. For earlier source revisions run `npm ci && npx install-electron --no && npm run desktop`. For the CLI, run `npm install --global git+https://github.com/gh0st359/atlas.git` and start `atlas`.
 
 ## Verification
 
