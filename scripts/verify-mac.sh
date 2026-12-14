@@ -18,7 +18,7 @@ hdiutil detach "$mount"
 actual=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")
 [[ "$version" == "$actual" ]]
 binary="$app/Contents/MacOS/Atlas"
-lipo -verify_arch "$(uname -m)" "$binary"
+lipo "$binary" -verify_arch "$(uname -m)"
 if [[ "$kind" == diagnose ]]; then
   codesign --verify --deep --strict --verbose=2 "$app" || echo "Invalid bundle signature"
   spctl --assess --type execute --verbose=4 "$app" || echo "Gatekeeper assessment failed"
