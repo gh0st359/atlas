@@ -2,6 +2,10 @@ name: Verify extracted CLI archives
 on:
   workflow_dispatch:
     inputs:
+      sequoia:
+        description: Test the Apple Silicon archive on macOS 15 instead of the latest image
+        type: boolean
+        default: false
       run_id:
         description: Successful Atlas native builds run on main
         type: string
@@ -28,7 +32,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest, macos-15-intel]
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os == 'macos-latest' && inputs.sequoia && 'macos-15' || matrix.os }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
@@ -52,13 +56,32 @@ jobs:
         run: |
           mkdir "User Apps"
           tar -xf packages/Atlas-CLI-* -C "User Apps"
+      - name: Check the archive matches the native platform and version
+        shell: bash
+        run: |
+          runtime="User Apps/Atlas/runtime/node"
+          if [[ "$RUNNER_OS" == Windows ]]; then runtime="$runtime.exe"; fi
+          "$runtime" --input-type=module <<'NODE'
+          import {readFileSync, readdirSync} from "node:fs";
+          const {version}=JSON.parse(readFileSync("User Apps/Atlas/package.json","utf8"));
+          const cpu=process.env.RUNNER_ARCH.toLowerCase();
+          const suffix=process.platform==="win32"?"zip":"tar.gz";
+          const filename=["Atlas-CLI",version,process.platform,cpu].join("-")+"."+suffix;
+          if(cpu!==process.arch||!readdirSync("packages").includes(filename))throw Error("Expected "+filename+" and a native runtime");
+          console.log("Testing",filename,process.version);
+          NODE
+      - name: Install a temporary Secret Service on Linux
+        if: runner.os == 'Linux'
+        timeout-minutes: 3
+        run: |
+          if ! command -v gnome-keyring-daemon; then
+            opts=(-o Acquire::Retries=1 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15)
+            sudo apt-get "${opts[@]}" update -q
+            sudo apt-get "${opts[@]}" install -y --no-install-recommends gnome-keyring
+          fi
       - name: Exercise the shipped runtime on Linux with a temporary Secret Service
         if: runner.os == 'Linux'
         run: |
-          if ! command -v gnome-keyring-daemon; then
-            sudo apt-get update -qq
-            sudo apt-get install -y -qq --no-install-recommends gnome-keyring
-          fi
           export HOME="$(mktemp -d)"
           export XDG_RUNTIME_DIR="$(mktemp -d)"
           dbus-run-session -- bash -e -c '
