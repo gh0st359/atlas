@@ -1,0 +1,183 @@
+.benchGrid,
+.benchBody,
+.fileTree,
+.docTabs,
+.docTabs > div,
+.docTools,
+.terminal {
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+}
+.benchGrid,
+.benchBody,
+.editor,
+.fileRows {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+.benchBody,
+.fileTree,
+.terminal {
+  flex-direction: column;
+}
+.fileTree {
+  border-right: 1px solid var(--line);
+  width: clamp(170px, 18vw, 290px);
+  padding: 10px;
+}
+.fileRows {
+  overflow: auto;
+  margin-top: 8px;
+}
+.fileRows button {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 7px;
+  min-height: 34px;
+  font-size: 12px;
+  text-align: left;
+}
+.fileTree input {
+  min-width: 0;
+}
+.fileRows button span,
+.docTabs button:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.docTabs,
+.docTools {
+  overflow: auto;
+  flex-shrink: 0;
+  align-items: center;
+  padding: 7px 10px;
+  gap: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.docTabs > div {
+  align-items: center;
+  min-width: 130px;
+  border-radius: 7px;
+  max-width: 230px;
+  flex-shrink: 0;
+}
+.docTabs .active {
+  background: var(--tint);
+  color: var(--accent);
+}
+.docTabs button,
+.docTools button,
+.terminal button {
+  font-size: 12px;
+  min-height: 30px;
+}
+.docTabs .icon {
+  margin-left: auto;
+}
+.docTools button {
+  padding: 5px 9px;
+}
+.docTools button svg {
+  width: 14px;
+}
+.editor {
+  overflow: auto;
+}
+.editor .cm-editor {
+  height: 100%;
+  font: 13px/1.68 Mono;
+}
+.editor .cm-content {
+  padding: 13px 0;
+}
+.editor .cm-gutters {
+  background: var(--aside);
+  color: var(--muted);
+  border-color: var(--line);
+}
+.editor .cm-focused {
+  outline: none;
+}
+.docFoot,
+.suggest {
+  padding: 9px 14px;
+  border-top: 1px solid var(--line);
+}
+.terminal {
+  height: clamp(170px, 31vh, 500px);
+  padding: 6px 15px 10px;
+  border-top: 1px solid var(--edge);
+  background: var(--aside);
+}
+.terminal pre {
+  flex: 1;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
+  margin: 4px 0 8px;
+  font: 12px/1.6 Mono;
+}
+.terminal input {
+  min-width: 0;
+  flex: 1;
+  font: 13px Mono;
+}
+.blankBench {
+  text-align: center;
+  margin: auto;
+  color: var(--muted);
+  padding: 22px;
+}
+.blankBench h2 {
+  color: var(--ink);
+  font-size: 20px;
+  letter-spacing: -0.5px;
+  margin-bottom: 6px;
+}
+.blankBench button {
+  margin: 18px auto;
+}
+.paper {
+  margin: 0 auto;
+  width: min(100%, 780px);
+  padding: 24px 38px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.bench .spacer {
+  flex: 1;
+}
+.bench .row {
+  gap: 8px;
+}
+.bench .row input {
+  min-width: 0;
+}
+.bench .suggest input {
+  flex: 1;
+}
+.bench .docTools {
+  flex-wrap: wrap;
+}
+.bench .row button {
+  flex-shrink: 0;
+}
+@media (max-height: 780px) {
+  .sidebar nav button {
+    min-height: 30px;
+    padding-block: 5px;
+  }
+  .sidebar nav {
+    gap: 0;
+  }
+  .sidebar header {
+    height: 54px;
+  }
+  .sidebar .recent {
+    margin-top: 10px;
+    padding-top: 10px;
+  }
+}

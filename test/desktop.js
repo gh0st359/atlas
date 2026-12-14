@@ -82,6 +82,40 @@ try {
   };
   await page.locator("textarea").waitFor();
   await shot("home");
+  await button("Workbench").click();
+  await page
+    .locator(".blankBench")
+    .getByRole("button", { name: "New file" })
+    .click();
+  await page.getByPlaceholder("Filename, e.g. plan.md").fill("brief.md");
+  await page.locator(".suggest button.primary").click();
+  await page.locator(".cm-content").click();
+  await page.keyboard.insertText(
+    "# Project brief\n\n## Objectives\n\n- Compare the proposals\n- Review the budget\n- Share a recommendation\n",
+  );
+  await page
+    .locator(".docTools")
+    .getByRole("button", { name: "Save", exact: true })
+    .click();
+  await page.getByText(/Saved · undo in session/).waitFor();
+  await button("Preview").click();
+  await page.getByRole("heading", { name: "Project brief" }).waitFor();
+  await button("Word").click();
+  await button("Export to Word").click();
+  await page.getByText(/Exported brief.docx/).waitFor();
+  await page
+    .locator(".fileRows")
+    .getByText("brief.docx", { exact: true })
+    .click();
+  await page.getByText(/Extracted text/).waitFor();
+  await button("Terminal").click();
+  await page.getByLabel("Command", { exact: true }).fill("node --version");
+  await button("Run").click();
+  await page.waitForFunction(() =>
+    document.querySelector(".terminal pre")?.textContent.includes("Exit 0"),
+  );
+  await shot("bench");
+  await button("Back to session").click();
   await button("Visual workspace").click();
   await page
     .getByLabel("Page URL")

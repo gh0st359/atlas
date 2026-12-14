@@ -159,10 +159,10 @@ export function toolbox(ctx) {
   );
   add(
     "read",
-    "Read UTF-8 file, optionally from a 1-based line number.",
+    "Read text, PDF, DOCX, XLSX or PPTX, optionally from a 1-based line number.",
     schema({ path: string, start: number, lines: number }, ["path"]),
-    ({ path, start = 1, lines = 300 }) =>
-      read(root, path)
+    async ({ path, start = 1, lines = 300 }) =>
+      (await (await import("./documents.js")).extract(root, path, signal))
         .split("\n")
         .slice(start - 1, start - 1 + lines)
         .join("\n") || "(empty)",
@@ -203,6 +203,23 @@ export function toolbox(ctx) {
       ({ questions }) => research(questions),
     );
   if (mode !== "plan" && !ctx.worker) {
+    if (Object.keys(config().languageServers || {}).length)
+      add(
+        "language",
+        "Query a user-installed language server for hover, definition, references or documentSymbol.",
+        schema({ action: string, file: string, line: number, column: number }),
+        async (args) => {
+          await permit({
+            kind: "language",
+            title: "Start your configured language server?",
+            detail:
+              JSON.stringify(args) +
+              "\nThe server can access files and run with your account permissions.",
+          });
+          const { language } = await import("./language.js");
+          return JSON.stringify(await language(root, args, signal));
+        },
+      );
     add(
       "browser",
       "Visit one HTTP(S) origin in a fresh browser. Target visible text or css:selector. Fill by label. Optional vision sends a screenshot to the model only with approval. Never enter credentials.",

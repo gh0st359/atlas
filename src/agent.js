@@ -309,7 +309,7 @@ export async function run(
     turn: randomUUID(),
     text: prompt,
     files,
-    ...attachments(session.root, files),
+    ...(await attachments(session.root, files, signal)),
   };
   if (screen) {
     if (

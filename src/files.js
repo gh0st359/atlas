@@ -309,7 +309,7 @@ export async function undo(session) {
     return names;
   });
 }
-export function attachments(root, names) {
+export async function attachments(root, names, signal) {
   let extra = "",
     images = [];
   for (const name of names) {
@@ -322,7 +322,11 @@ export function attachments(root, names) {
         mime: "image/" + (ext === "jpg" ? "jpeg" : ext),
         data: fs.readFileSync(file, "base64"),
       });
-    } else extra += "\n\n--- " + name + " ---\n" + read(root, name);
+    } else {
+      const { extract } = await import("./documents.js");
+      extra +=
+        "\n\n--- " + name + " ---\n" + (await extract(root, name, signal));
+    }
     if (extra.length > 60000)
       throw Error("Attached text exceeds 60,000 characters");
   }

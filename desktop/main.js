@@ -185,6 +185,17 @@ async function action(_, op, data) {
   }
   if (active) throw Error("Stop the active task first.");
   switch (op) {
+    case "workbench": {
+      if (!root || root !== data.root) throw Error("Select a folder first");
+      const { workbench } = await import("../src/workbench.js");
+      if (data.op !== "command") return workbench(root, data);
+      active = new AbortController();
+      try {
+        return await workbench(root, data, active.signal, emit);
+      } finally {
+        active = null;
+      }
+    }
     case "capture-windows": {
       const sources = await desktopCapturer.getSources({
         types: ["window"],

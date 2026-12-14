@@ -44,6 +44,7 @@ import {
   Workflow,
   Brain,
   Camera,
+  PanelsTopLeft,
 } from "lucide-react";
 import { Browser } from "./browser";
 import { Intelligence } from "./intelligence";
@@ -54,6 +55,7 @@ import { Logo, Terrain } from "./art";
 import { Btn, Modal, Review, Patch, base, key } from "./panels";
 import "./style.css";
 
+const Workbench = React.lazy(() => import("./workbench"));
 const modes = {
   agent: ["Agent", Box, "Ask before changes and commands"],
   plan: ["Plan", ClipboardList, "Read files and propose a plan"],
@@ -92,7 +94,7 @@ function CopyText({ text }) {
     </Btn>
   );
 }
-function Thread({ messages, draft, status, output, tool, busy }) {
+function Thread({ editDraft, messages, draft, status, output, tool, busy }) {
   const ref = useRef(),
     pin = useRef(true);
   useEffect(() => {
@@ -153,6 +155,13 @@ function Thread({ messages, draft, status, output, tool, busy }) {
                 <Logo size={19} />
                 Atlas <small>{m.model}</small>
                 <CopyText text={m.text} />
+                <Btn
+                  title="Edit in Workbench"
+                  disabled={busy}
+                  onClick={() => editDraft(m.text)}
+                >
+                  <PanelsTopLeft />
+                </Btn>
               </div>
               <Markdown
                 remarkPlugins={[gfm]}
@@ -384,6 +393,12 @@ function App() {
   }
   const commands = [
     {
+      icon: PanelsTopLeft,
+      name: "Workbench",
+      detail: "Edit files, terminal, Git",
+      action: () => navigate("bench"),
+    },
+    {
       icon: Camera,
       name: "Visual workspace",
       detail: "Browser and window captures",
@@ -551,6 +566,14 @@ function App() {
               <Camera />
               Visual workspace
             </button>
+            <button
+              disabled={busy}
+              className={view === "bench" ? "on" : ""}
+              onClick={() => navigate("bench")}
+            >
+              <PanelsTopLeft />
+              Workbench
+            </button>
             <button disabled={busy} onClick={() => show("Search")}>
               <Search />
               Search<kbd>{key} K</kbd>
@@ -586,7 +609,21 @@ function App() {
           </footer>
         </aside>
       )}
-      {view === "browser" ? (
+      {view === "bench" ? (
+        <React.Suspense fallback={<main />}>
+          <Workbench
+            key={d.root}
+            {...{ d, side, toggle, busy, wait, show }}
+            close={() => navigate("")}
+            initial={runId}
+            attach={(f) => {
+              attach([...new Set([...files, f])]);
+              navigate("");
+              focus();
+            }}
+          />
+        </React.Suspense>
+      ) : view === "browser" ? (
         <Browser
           key={d.root}
           {...{ d, show, wait, busy, side, toggle }}
@@ -713,7 +750,10 @@ function App() {
                 <h1>What can I help with?</h1>
               </div>
             ) : (
-              <Thread {...{ messages, draft, status, tool, busy, output }} />
+              <Thread
+                editDraft={(v) => navigate("bench", v)}
+                {...{ messages, draft, status, tool, busy, output }}
+              />
             )}
             <div className={"compose " + (empty ? "home" : "")}>
               {error && !panel && (

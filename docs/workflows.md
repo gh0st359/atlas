@@ -160,3 +160,33 @@ In **Visual workspace**, type a URL. Choose a viewport, add optional steps, then
 Install a current Chrome, Chromium or Edge, or set `ATLAS_BROWSER` to a sandbox-capable Chromium executable. In a terminal, run `atlas browse https://example.org --device phone`. Add `--compare ID` for a stored baseline. Use `atlas browse list` and `atlas browse forget ID`. For a trusted test page with a field labelled Name and a Preview button, supply `--flow examples/browser.json` using [this example](../examples/browser.json). Target visible text, field labels for fill, or a CSS selector prefixed with `css:`. Steps support click, fill, press, scroll and expect. Command execution is immediate when you run a flow.
 
 Atlas creates a new browser profile per run, blocks service workers and WebSockets, and filters browser requests to the selected origin. External fonts, embedded media, third-party APIs and some sites may fail. This is a browser testing tool, not network isolation. Clicks and fills can change real accounts and submit data. Avoid secrets. URLs, visible page text, diagnostics, action targets and PNG screenshots can contain private information. They stay under `~/.atlas/captures` until removed. In chat, a browser action asks for approval even in Edit mode. Page text goes to the selected model. The approval shows if a screenshot will be included as well. Deleting a capture leaves earlier conversation records intact.
+
+## Work on a document
+
+Open **Workbench** to find a file, or choose **Edit in Workbench** beside any Atlas answer. Press Ctrl/⌘ S to save an editable tab. You can preview Markdown, save a copy or export paragraphs and headings to a new Word document. The Word exporter does not reproduce complex formatting. Edits to text files create an undo session. A Word export creates a separate file and never replaces an existing one. Unsaved tabs stay in memory only until you close Atlas.
+
+![A Word document in the Atlas workbench](workbench.png)
+
+Use **+** in chat to attach a PDF, DOCX, PPTX or XLSX. Atlas extracts text locally before sending it to the selected model. You can also use `atlas read report.pdf` to read it locally or `atlas word outline.md report.docx` to create a Word document. Only the main Word body, slide text, cached spreadsheet values and searchable PDF text are extracted. Layout, charts, macros, images, scanned text and recalculating formulas are outside this reader. Check critical values against the source. The limit is 16 MB per document and 60,000 combined text characters per attachment request.
+
+The **Terminal** panel runs commands you enter. Each runs in a fresh shell with your account permissions, a two-minute timeout and bounded output. Commands are outside file undo. **Git** shows status, recent commits, branches, worktrees and the tracked diff. Installed developer tools must be on your PATH.
+
+In the terminal app type `/pick` or start with `atlas desk` to browse actions, sessions, files and models. Type to filter, Tab to switch categories, arrow keys to navigate, Enter to select, Esc to go back. Set `ATLAS_PLAIN=1` for simple numbered login and model selection.
+
+### Additional languages
+
+You can query an installed language server for `hover`, `definition`, `references` or `documentSymbol`. Add trusted executables to the **user** config file, indexed by lowercase extension.
+
+```json
+{
+  "languageServers": {
+    "py": {
+      "command": "pyright-langserver",
+      "args": ["--stdio"],
+      "languageId": "python"
+    }
+  }
+}
+```
+
+Run `atlas lsp hover src/report.py:12:9`. Coordinates use one-based lines and UTF-16 columns. Each query starts a fresh server and times out after 30 seconds. A language server runs with your account permissions and can load workspace plugins. Chat requests require explicit approval.

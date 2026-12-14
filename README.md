@@ -46,6 +46,10 @@ atlas -c "Add coverage for the edge cases you found. Run the relevant tests."
 
 **Use a trusted folder.** Atlas sends prompts, project instructions, selected files, tool results and relevant session history to your selected model. A local provider can keep inference on your computer. Review the endpoint before you switch models in an existing session.
 
+## Write, compare and review
+
+Open **Workbench** to read a PDF, Word document, presentation or spreadsheet. Choose **Edit in Workbench** on an answer to revise it and export a Word draft. Use **Visual workspace** to capture a web page or an open window, then decide whether to share the image in chat. See [working with your files](docs/workflows.md#work-on-a-document) for supported formats.
+
 ## Missions and code intelligence
 
 Have a team compare quotes, prepare a report or trace a software issue. Choose **Build a team** to let Atlas assign specialists and check their findings. Open **Missions** or run the same workflow from your terminal. A mission can work in the background while you chat. The implementation workflow stages a patch in Arena for separate review and testing.

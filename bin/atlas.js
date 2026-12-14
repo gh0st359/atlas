@@ -81,6 +81,10 @@ const help =
   "  atlas mind add|list|find|pin|forget|embed   Workspace knowledge\n" +
   "  atlas route set quick provider/model    Also deep, code, vision, fallback\n" +
   "  atlas route test TASK       Preview routing. Use -m auto to enable\n" +
+  "  atlas desk                  Keyboard picker for actions, history, files and models\n" +
+  "  atlas lsp hover f.py:1:5    Query an installed language server\n" +
+  "  atlas read FILE             Extract text from PDF, Word, slides or a spreadsheet\n" +
+  "  atlas word FILE OUT.docx    Export a text or Markdown file\n" +
   "  atlas browse URL            Capture a page (--device phone, --flow file.json, --compare ID)\n" +
   "  atlas worker start          Watch this folder in the background. Also status, watch, unwatch, stop\n" +
   "  atlas usage                 Model tokens, errors, latency and estimated cost\n" +
@@ -127,6 +131,7 @@ const help =
   "      --trust-check           Authorize local execution of generated code\n" +
   "      --json                  Stream JSON lines. Never prompts for approval.\n";
 const commands = {
+  "/pick": "Open the command palette · Tab changes categories",
   "/new": "Start fresh",
   "/resume": "Switch sessions",
   "/fork": "Branch here or before turn N",
@@ -166,10 +171,11 @@ function terminal() {
     },
   });
   output.columns = stdout.columns;
-  stdout.on("resize", () => {
+  const resize = () => {
     output.columns = stdout.columns;
     output.emit("resize");
-  });
+  };
+  stdout.on("resize", resize);
   rl = createInterface({
     input: stdin,
     output,
@@ -185,6 +191,7 @@ function terminal() {
       return [choices.filter((s) => s.startsWith(line)), line];
     },
   });
+  rl.once("close", () => stdout.off("resize", resize));
   rl.on("SIGINT", () => {
     if (controller) controller.abort();
     else {
@@ -216,7 +223,21 @@ async function ask(label, secret = false) {
     }
   }
 }
+async function menu(groups, custom = false) {
+  const { picker } = await import("./picker.js");
+  const prior = rl.history;
+  rl.close();
+  try {
+    return await picker(groups, custom);
+  } finally {
+    terminal();
+    rl.history = prior;
+  }
+}
 async function choose(title, items, free = false) {
+  if (tty && process.env.TERM !== "dumb" && !process.env.ATLAS_PLAIN)
+    return menu({ [title]: items.map((s) => ({ title: s, value: s })) }, free);
+
   say("\n" + strong(title));
   items.forEach((s, i) =>
     say(dim(String(i + 1).padStart(3)) + "  " + clean(s)),
@@ -351,6 +372,13 @@ async function main() {
             pinned: !!f.pinned,
           })),
     );
+  }
+  if (cmd === "read" || cmd === "word") {
+    const { extract, exportWord } = await import("../src/documents.js");
+    const text = await extract(root, arg);
+    if (cmd === "word")
+      return reportData({ created: await exportWord(root, a[2], text) });
+    return say(o.json ? JSON.stringify({ name: arg, text }) : clean(text));
   }
   if (cmd === "browse") {
     const { browse, capture, captures } = await import("../src/browser.js");
@@ -780,7 +808,11 @@ async function main() {
       );
   }
   let prompt =
-    cmd === "skill" ? ["/skill", ...a.slice(2)].join(" ") : a.join(" ");
+    cmd === "desk"
+      ? ""
+      : cmd === "skill"
+        ? ["/skill", ...a.slice(2)].join(" ")
+        : a.join(" ");
   if (!stdin.isTTY) prompt = (prompt + "\n" + readFileSync(0, "utf8")).trim();
   if (prompt) return send(prompt);
   if (!rl) return say(help);
@@ -795,10 +827,11 @@ async function main() {
   );
   say(
     dim(
-      "  Describe a task or type /help    Tab to complete    Ctrl+C to stop\n",
+      "  Describe a task   /pick to browse   /help for commands   Ctrl+C to stop\n",
     ),
   );
   if (session.messages.length) await history(session);
+  let palette = cmd === "desk";
   while (true) {
     try {
       say(dim("  ─".padEnd(Math.min(stdout.columns - 2, 90), "─")));
@@ -814,7 +847,50 @@ async function main() {
               (files.length ? "  ·  " + files.length + " attached" : ""),
           ),
       );
-      let line = await ask(blue("  › "));
+      let line = palette ? "/pick" : await ask(blue("  › "));
+      palette = false;
+      if (line === "/pick") {
+        const selected = await menu({
+          Actions: Object.entries(commands)
+            .filter(([k]) => k !== "/pick")
+            .map(([title, detail]) => ({ title, detail, value: title })),
+          Sessions: sessions(root).map((s) => ({
+            title: s.title,
+            detail: s.id.slice(0, 8),
+            value: "/resume " + s.id,
+          })),
+          Files: [...walk(root)].map((title) => ({
+            title,
+            detail: "Attach",
+            value: "/attach " + title,
+          })),
+          Models: allModels().map((title) => ({
+            title,
+            value: "/model " + title,
+          })),
+        });
+        if (!selected) continue;
+        if (
+          Object.hasOwn(commands, selected) &&
+          ![
+            "/new",
+            "/resume",
+            "/model",
+            "/help",
+            "/mode",
+            "/login",
+            "/timeline",
+            "/history",
+            "/usage",
+            "/skills",
+            "/changes",
+          ].includes(selected)
+        ) {
+          const answer = ask(blue("  › "));
+          rl.write(selected + " ");
+          line = await answer;
+        } else line = selected;
+      }
       while (line.endsWith("\\"))
         line = line.slice(0, -1) + "\n" + (await ask(dim("  │ ")));
       if (!line) continue;
