@@ -54,6 +54,25 @@ jobs:
           done
           sha256sum Atlas-* > SHA256SUMS
           sha256sum -c SHA256SUMS
-          gh release create "v$VERSION" --draft --target "$REVISION" --title "Atlas $VERSION" \
-            --notes "Private development build from $GH_REPO@$REVISION. Open a workspace, then choose a model. Private testing only. Check the native workflow for signing and notarization status. See docs/mac.md for installation. See the repository README for CLI installation. Native test and build run https://github.com/$GH_REPO/actions/runs/$BUILD" \
-            Atlas-* SHA256SUMS
+          drafts=$(gh api "repos/$GH_REPO/releases?per_page=100" | jq -c --arg title "Atlas $VERSION" '[.[]|select(.name==$title)]')
+          if [[ $(jq length <<<"$drafts") == 0 ]]; then
+            gh release create "v$VERSION" --draft --target "$REVISION" --title "Atlas $VERSION" \
+              --notes "Private test build from $GH_REPO@$REVISION. See docs/mac.md and https://github.com/$GH_REPO/actions/runs/$BUILD for signing and verification status." \
+              Atlas-* SHA256SUMS
+          else
+            # GitHub can restrict draft creation for older workflow revisions.
+            # Resume an owner-created draft only when its target matches exactly.
+            id=$(jq -er --arg sha "$REVISION" 'if length==1 and .[0].draft and .[0].target_commitish==$sha then .[0].id else error("Draft mismatch") end' <<<"$drafts")
+            for file in Atlas-* SHA256SUMS; do
+              [[ "$file" =~ ^[a-zA-Z0-9._-]+$ ]]
+              digest="sha256:$(sha256sum "$file" | cut -d" " -f1)"
+              prior=$(jq -r --arg file "$file" '.[0].assets[]|select(.name==$file)|.digest' <<<"$drafts")
+              if [[ -n "$prior" ]]; then
+                [[ "$prior" == "$digest" ]] || exit 1
+                continue
+              fi
+              curl --fail-with-body -sS -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/octet-stream" \
+                --data-binary "@$file" "https://uploads.github.com/repos/$GH_REPO/releases/$id/assets?name=$file" | \
+                jq -e --arg digest "$digest" '.state=="uploaded" and .digest==$digest'
+            done
+          fi
