@@ -2,6 +2,10 @@ name: Atlas native builds
 on:
   workflow_dispatch:
     inputs:
+      draft_id:
+        type: string
+        description: Optional owner-created private draft ID targeting this exact revision
+        required: false
       sequoia:
         description: Build for Apple Silicon on macOS 15
         type: boolean
@@ -20,6 +24,8 @@ permissions:
 jobs:
   package:
     if: github.ref == 'refs/heads/main' && github.event.repository.private
+    permissions:
+      contents: write
     strategy:
       fail-fast: false
       matrix:
@@ -103,7 +109,14 @@ jobs:
           mkdir -p "$RUNNER_TEMP/CLI test"
           tar -xf release/Atlas-CLI-*.tar.gz -C "$RUNNER_TEMP/CLI test"
           ATLAS_TEST_BIN="$RUNNER_TEMP/CLI test/Atlas/atlas" python3 test/terminal.py
+      - name: Upload verified packages directly to the matching private draft
+        if: inputs.draft_id != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRAFT_ID: ${{ inputs.draft_id }}
+        run: node scripts/draft-upload.mjs
       - uses: actions/upload-artifact@v7
+        if: inputs.draft_id == ''
         with:
           name: Atlas-${{ matrix.os }}
           if-no-files-found: error

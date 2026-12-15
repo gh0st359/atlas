@@ -74,3 +74,25 @@ test("an unsigned four-platform build never qualifies for publisher distribution
   jobs[1].steps[0].conclusion = "skipped";
   assert.throws(() => checkJobs(jobs, true), /Apple/);
 });
+
+test("direct uploads are scoped to an exact draft, source and platform", async () => {
+  const { platformFiles, validateDraft } =
+    await import("../scripts/draft-upload.mjs");
+  const release = {
+    name: "Atlas " + v,
+    draft: true,
+    target_commitish: "abc",
+    tag_name: "v" + v,
+  };
+  validateDraft(release, v, "abc");
+  assert.throws(() => validateDraft({ ...release, draft: false }, v, "abc"));
+  assert.throws(() => validateDraft(release, v, "other"));
+  assert.throws(() => validateDraft(release, "0.1.0", "abc"));
+  const all = [
+    ["linux", "x64"],
+    ["darwin", "arm64"],
+    ["darwin", "x64"],
+    ["win32", "x64"],
+  ].flatMap((args) => platformFiles(v, ...args));
+  assert.deepEqual(all.sort(), names);
+});

@@ -10,13 +10,13 @@ Private builds starting with 0.8.1 have a local (ad-hoc) code signature for inte
 
 ## Install from the private repository
 
-With Git access to the repository, npm and Node.js 24, you can build the same version locally. This command creates a new folder named atlas-1.0.0 in your current directory. It runs the installer only if the clone succeeds.
+With Git access to the repository, npm and Node.js 24, you can build the same version locally. This command creates a new folder named atlas-1.1.0 in your current directory. It runs the installer only if the clone succeeds.
 
 ```sh
-git clone --depth 1 --branch v1.0.0 https://github.com/gh0st359/atlas.git atlas-1.0.0 && bash atlas-1.0.0/scripts/install-mac.sh
+git clone --depth 1 --branch v1.1.0 https://github.com/gh0st359/atlas.git atlas-1.1.0 && bash atlas-1.1.0/scripts/install-mac.sh
 ```
 
-Starting with 1.0, the script builds and verifies a local copy under **Home → Applications** with the version in its name. It refuses to overwrite an existing install. For earlier source revisions run `npm ci && npx install-electron --no && npm run desktop`. For the CLI, run `npm install --global git+https://github.com/gh0st359/atlas.git#v1.0.0` and start `atlas`.
+Starting with 1.0, the script builds and verifies a local copy under **Home → Applications** with the version in its name. It refuses to overwrite an existing install. For earlier source revisions run `npm ci && npx install-electron --no && npm run desktop`. For the CLI, run `npm install --global git+https://github.com/gh0st359/atlas.git#v1.1.0` and start `atlas`.
 
 ## Verification
 

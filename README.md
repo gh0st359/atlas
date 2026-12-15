@@ -13,9 +13,9 @@ Atlas is a personal AI assistant for macOS, Windows and Linux. Give it a folder,
 
 [Watch the new desktop](docs/atlas-desktop.mp4) · [Watch a mission and refactor](docs/mission-and-refactor.mp4) · [See local repair](docs/local-repair.mp4) · [Workflow guide](docs/workflows.md) · [Test results](docs/verification.md)
 
-## Install Atlas 1.0.0
+## Install Atlas 1.1.0
 
-**[Download Atlas](https://github.com/gh0st359/atlas/releases/tag/untagged-2956ee0308273772360b)** · [Release notes](docs/releases/1.0.0.md) · [SHA-256 checksums](docs/releases/1.0.0-SHA256SUMS)
+**[Download Atlas](https://github.com/gh0st359/atlas/releases)** · [Release notes](docs/releases/1.1.0.md) · [SHA-256 checksums](https://github.com/gh0st359/atlas/blob/main/docs/releases/1.1.0-SHA256SUMS)
 
 The downloads are in a private draft. GitHub requires repository write access to see it. The desktop and portable terminal apps include their runtimes.
 
@@ -33,7 +33,7 @@ The downloads are in a private draft. GitHub requires repository write access to
 **Terminal** · Extract a portable archive and add its Atlas folder to your PATH. With Git access to this repository, npm and Node.js 22.19 or newer, you can also install the CLI in one line.
 
 ```sh
-npm install --global git+https://github.com/gh0st359/atlas.git#v1.0.0
+npm install --global git+https://github.com/gh0st359/atlas.git#v1.1.0
 ```
 
 Run **`atlas`** in the folder you want to work in. Connect a provider, choose a local model, or explore first. Type a task in the bottom bar and watch the answer arrive. **Ctrl K** opens commands, files, models and earlier conversations. Use `atlas doctor` for an offline installation check. [Terminal controls](docs/terminal.md)
