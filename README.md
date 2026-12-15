@@ -11,7 +11,7 @@ Atlas is a personal AI assistant for macOS, Windows and Linux. Give it a folder,
 
 ![Atlas desktop with workspace picker, task composer and quick starts](docs/atlas.png)
 
-[Watch a mission and refactor](docs/mission-and-refactor.mp4) · [See local repair](docs/local-repair.mp4) · [Workflow guide](docs/workflows.md) · [Test results](docs/verification.md)
+[Watch the new desktop](docs/atlas-desktop.mp4) · [Watch a mission and refactor](docs/mission-and-refactor.mp4) · [See local repair](docs/local-repair.mp4) · [Workflow guide](docs/workflows.md) · [Test results](docs/verification.md)
 
 ## Install Atlas 1.0.0
 
@@ -62,7 +62,15 @@ atlas -c "Turn the open questions into a meeting agenda and save it as agenda.md
 
 **Use a trusted folder.** Atlas sends prompts, project instructions, selected files, tool results and relevant session history to your selected model. A local provider can keep inference on your computer. Review the endpoint before you switch models in an existing session.
 
+## Browse and ask
+
+Choose **Browser** or press **⌘ L** on Mac or **Ctrl L** on Windows and Linux. Browse next to your conversation. Highlight a passage, choose **Add to chat**, then review what to include. You can also attach a screenshot. Use the **paperclip** to choose files from your computer, or drop them into the chat.
+
+![An itinerary open beside an Atlas conversation with a budget file attached](docs/live-browser.png)
+
 ## Write, compare and review
+
+Choose **Tools** to see the workspaces below. Pin your favorites for one-click access. **Search** finds commands and conversations, including shortcuts to memory, usage and model settings.
 
 Open **Workbench** to read a PDF, Word document, presentation or spreadsheet. Choose **Edit in Workbench** on an answer to revise it and export a Word draft. Use **Visual workspace** to capture a web page or an open window, then decide whether to share the image in chat. See [working with your files](docs/workflows.md#work-on-a-document) for supported formats.
 

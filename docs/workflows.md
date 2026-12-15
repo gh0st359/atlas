@@ -4,6 +4,32 @@
 
 The terminal and desktop share a local profile. Open the same workspace folder in each. A completed mission produces a session. A proposed implementation also produces an Arena run. Use the **mission ID** to manage work, the **Arena ID** to verify or apply a patch, and the **session ID** to continue a conversation. A unique prefix works on the CLI.
 
+## Start on desktop
+
+Choose **New session** to start a conversation. Open **Tools** to see the six specialist workspaces and pin the ones you use most. Search opens commands and conversations. Try typing “Lab”, “Usage” or “Routing” to jump straight to those settings. **Settings → Motion** follows your system preference or keeps the home landscape still.
+
+| Action | Mac | Windows and Linux |
+| --- | --- | --- |
+| Search commands and sessions | ⌘ K | Ctrl K |
+| Start a new session | ⌘ N | Ctrl N |
+| Show or hide the sidebar | ⌘ B | Ctrl B |
+| Choose files while in chat | ⌘ Shift O | Ctrl Shift O |
+| Open the browser or focus its address bar | ⌘ L | Ctrl L |
+| New browser tab | ⌘ T | Ctrl T |
+| Find text on the page | ⌘ F | Ctrl F |
+
+## Bring a page into chat
+
+1. Choose **Browser**. Enter a web address, search with DuckDuckGo or open a link from an answer. The desktop app includes its own browser. Drag the divider to resize it, double-click to reset the split, or expand a tab to use the whole window.
+2. Highlight a passage and choose **Add to chat**. With no selection Atlas offers the page text. Review up to 18,000 characters, edit the excerpt and choose **Add to message**. The source address omits its query and fragment. Check the path and excerpt for private details. The camera attaches an image of the visible page for a vision model.
+3. Select the page chip to revise it or use its × to remove it. One web excerpt and one screenshot can be staged at a time. Add a file with the paperclip, type a question and send when ready. For a conversation limited to your selected context, start a new session in **Chat** mode.
+
+![Atlas with a sample Lisbon itinerary, a staged excerpt and a budget file](live-browser.png)
+
+The browser keeps up to ten tabs in a temporary profile. Hiding it preserves tabs, including when you change workspaces in the same window. Close the tabs or window to end the browsing session. Visiting a site contacts that site and its services. Searches go to DuckDuckGo. Sites cannot use the Atlas tool bridge. Downloads and browser permission requests are blocked. Some embedded sites and sign-in flows may be unavailable. Sending an excerpt or image adds it to the saved conversation and shares it with the selected provider. Closing a tab does not erase a conversation.
+
+Use **Tools → Visual workspace** for repeatable checks, window captures and screenshot comparison. It uses a separate browser profile and has its own installation requirements.
+
 ## Let Atlas assemble a team
 
 In **Missions**, try **Decision brief** to compare proposals or **Build a team** to adapt the workflow to your goal. The coordinator designs two to four read-only research roles. Specialists use the Draft model, then a writer prepares the draft, a reviewer checks the claims, and a final editor revises it. Click any stage on the live diagram to inspect its work.
@@ -167,7 +193,11 @@ Open **Workbench** to find a file, or choose **Edit in Workbench** beside any At
 
 ![A Word document in the Atlas workbench](workbench.png)
 
-Use **+** in chat to attach a PDF, DOCX, PPTX or XLSX. Atlas extracts text locally before sending it to the selected model. You can also use `atlas read report.pdf` to read it locally or `atlas word outline.md report.docx` to create a Word document. Only the main Word body, slide text, cached spreadsheet values and searchable PDF text are extracted. Layout, charts, macros, images, scanned text and recalculating formulas are outside this reader. Check critical values against the source. The limit is 16 MB per document and 60,000 combined text characters per attachment request.
+Click the **paperclip** in chat to select one or several files with your system file picker, or drag files directly onto the conversation. Files can come from outside the workspace. A selection attaches a snapshot of each individual file. It leaves the originals in place. Remove and reattach a file to refresh it after an edit. Search for **Find file in workspace** if you prefer to browse the current folder by name.
+
+Choose up to 20 files with the picker or drag and drop. Supported inputs include UTF-8 text up to 1 MiB per file, PDF, DOCX, PPTX and XLSX documents, and up to four PNG, JPEG or WebP images of at most 4 MiB each. A screenshot counts toward the image limit. Protected paths such as private keys and environment files remain blocked.
+
+Atlas extracts text locally before sending it to the selected model. You can also use `atlas read report.pdf` to read it locally or `atlas word outline.md report.docx` to create a Word document. Only the main Word body, slide text, cached spreadsheet values and searchable PDF text are extracted. Layout, charts, macros, images, scanned text and recalculating formulas are outside this reader. Check critical values against the source. The limit is 16 MB per document and 60,000 combined text characters per attachment request.
 
 The **Terminal** panel runs commands you enter. Each runs in a fresh shell with your account permissions, a two-minute timeout and bounded output. Commands are outside file undo. **Git** shows status, recent commits, branches, worktrees and the tracked diff. Installed developer tools must be on your PATH.
 
