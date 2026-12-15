@@ -4,6 +4,8 @@ import Markdown from "react-markdown";
 import gfm from "remark-gfm";
 import {
   ArrowUp,
+  LayoutGrid,
+  Pin,
   Square,
   SquarePen,
   Folder,
@@ -193,7 +195,58 @@ function Thread({ editDraft, messages, draft, status, output, tool, busy }) {
   );
 }
 
+const tools = [
+  {
+    id: "bench",
+    icon: PanelsTopLeft,
+    name: "Workbench",
+    detail: "Write documents, edit files and use the terminal",
+  },
+  {
+    id: "missions",
+    icon: Workflow,
+    name: "Missions",
+    detail: "Schedule tasks and follow their progress",
+  },
+  {
+    id: "browser",
+    icon: Camera,
+    name: "Visual workspace",
+    detail: "Capture windows and compare page snapshots",
+  },
+  {
+    id: "intelligence",
+    icon: Brain,
+    name: "Intelligence",
+    detail: "Manage memory, model routing and usage",
+  },
+  {
+    id: "code",
+    icon: CodeXml,
+    name: "Code intelligence",
+    detail: "Explore definitions, references and renames",
+  },
+  {
+    id: "arena",
+    icon: Layers,
+    name: "Arena",
+    detail: "Compare solutions, check and repair code",
+  },
+];
 function App() {
+  const [pins, pin] = useState(() =>
+    tools
+      .filter((t) => localStorage.getItem("pin-" + t.id) === "yes")
+      .map((t) => t.id),
+  );
+  function togglePin(id) {
+    const active = pins.includes(id);
+    localStorage.setItem("pin-" + id, active ? "no" : "yes");
+    pin(active ? pins.filter((t) => t !== id) : [...pins, id]);
+  }
+  const [still, reduce] = useState(
+    () => localStorage.getItem("still") === "yes",
+  );
   const [d, set] = useState(),
     [prompt, type] = useState(""),
     [files, attach] = useState([]),
@@ -218,6 +271,7 @@ function App() {
     [runId, setRunId] = useState();
   function navigate(next, id) {
     warn("");
+    pop("");
     changeView(next);
     setRunId(id);
   }
@@ -398,36 +452,26 @@ function App() {
     queue(0);
     focus();
   }
+  const shortcuts = tools.map((t) => ({ ...t, action: () => navigate(t.id) }));
   const commands = [
+    ...shortcuts,
     {
-      icon: PanelsTopLeft,
-      name: "Workbench",
-      detail: "Edit files, terminal, Git",
-      action: () => navigate("bench"),
+      icon: LayoutGrid,
+      name: "Tools",
+      detail: "Pin shortcuts to the sidebar",
+      action: () => show("Tools"),
     },
-    {
-      icon: Camera,
-      name: "Visual workspace",
-      detail: "Browser and window captures",
-      action: () => navigate("browser"),
-    },
-    {
+    ...["Memory", "Routing", "Usage", "Lab"].map((tab) => ({
       icon: Brain,
-      name: "Intelligence",
-      detail: "Memory, routing and usage",
-      action: () => navigate("intelligence"),
-    },
-    { icon: Workflow, name: "Missions", action: () => navigate("missions") },
+      name: tab,
+      detail: "Intelligence",
+      action: () => navigate("intelligence", tab),
+    })),
     {
-      icon: CodeXml,
-      name: "Code intelligence",
-      action: () => navigate("code"),
-    },
-    {
-      icon: Layers,
-      name: "Arena",
-      detail: key + " Shift A",
-      action: () => navigate("arena"),
+      icon: PanelLeft,
+      name: side ? "Collapse sidebar" : "Expand sidebar",
+      detail: key + " B",
+      action: () => toggle(!side),
     },
     { icon: SquarePen, name: "New session", detail: key + " N", action: fresh },
     {
@@ -482,7 +526,10 @@ function App() {
           {
             icon: FileDiff,
             name: "Review changes",
-            action: () => inspect(true),
+            action: () => {
+              navigate("");
+              inspect(true);
+            },
           },
         ]
       : []),
@@ -500,14 +547,10 @@ function App() {
     act("answer", { id: ask.id, allow });
     confirm(null);
   }
+  const theme = d.theme === "system" ? (dark ? "dark" : "light") : d.theme;
   return (
     <div
-      className={
-        "app " +
-        (d.theme === "system" ? (dark ? "dark" : "light") : d.theme) +
-        " " +
-        api.platform
-      }
+      className={"app " + theme + (still ? " still" : "") + " " + api.platform}
       onMouseDown={(e) => {
         if (!e.target.closest(".popup,.trigger")) pop("");
       }}
@@ -523,68 +566,43 @@ function App() {
               <PanelLeft />
             </Btn>
           </header>
-          <nav>
+          <nav aria-label="Main">
             <button className="new" disabled={busy} onClick={fresh}>
               <SquarePen />
               New session<kbd>{key} N</kbd>
             </button>
             <button
               disabled={busy}
-              className={view === "missions" ? "on" : ""}
-              onClick={() => navigate("missions")}
-              aria-label="Missions"
+              aria-label="Search"
+              onClick={() => show("Search")}
             >
-              <Workflow />
-              Missions
+              <Search /> Search<kbd>{key} K</kbd>
+            </button>
+            <button
+              disabled={busy}
+              className={view && !pins.includes(view) ? "on" : ""}
+              aria-label="Tools"
+              onClick={() => show("Tools")}
+            >
+              <LayoutGrid /> Tools
               {live && d.root === live && (
                 <LoaderCircle className="spin" size={14} />
               )}
+              <ChevronRight className="pushEnd" size={14} />
             </button>
-            <button
-              aria-label="Arena"
-              disabled={busy}
-              className={view === "arena" ? "on" : ""}
-              onClick={() => navigate("arena")}
-            >
-              <Layers />
-              Arena
-            </button>
-            <button
-              disabled={busy}
-              className={view === "code" ? "on" : ""}
-              onClick={() => navigate("code")}
-            >
-              <CodeXml />
-              Code intelligence
-            </button>
-            <button
-              disabled={busy}
-              className={view === "intelligence" ? "on" : ""}
-              onClick={() => navigate("intelligence")}
-            >
-              <Brain />
-              Intelligence
-            </button>
-            <button
-              disabled={busy}
-              className={view === "browser" ? "on" : ""}
-              onClick={() => navigate("browser")}
-            >
-              <Camera />
-              Visual workspace
-            </button>
-            <button
-              disabled={busy}
-              className={view === "bench" ? "on" : ""}
-              onClick={() => navigate("bench")}
-            >
-              <PanelsTopLeft />
-              Workbench
-            </button>
-            <button disabled={busy} onClick={() => show("Search")}>
-              <Search />
-              Search<kbd>{key} K</kbd>
-            </button>
+            {shortcuts
+              .filter((t) => pins.includes(t.id))
+              .map(({ icon: Icon, id, name, action, detail }) => (
+                <div key={id} className={"pinRow " + (view === id ? "on" : "")}>
+                  <button disabled={busy} title={detail} onClick={action}>
+                    <Icon />
+                    {name}
+                  </button>
+                  <Btn title={"Unpin " + name} onClick={() => togglePin(id)}>
+                    <Pin />
+                  </Btn>
+                </div>
+              ))}
           </nav>
           <div className="recent">
             <h4>Sessions</h4>
@@ -643,7 +661,8 @@ function App() {
         />
       ) : view === "intelligence" ? (
         <Intelligence
-          key={d.root}
+          key={d.root + (runId || "")}
+          initial={runId}
           {...{ d, act, side, toggle, error, auto, useAuto }}
           close={() => navigate("")}
         />
@@ -753,7 +772,7 @@ function App() {
           <div className="stage">
             {empty ? (
               <div className="intro">
-                <Terrain />
+                <Terrain theme={theme} paused={still || !!panel} />
                 <h1>What can I help with?</h1>
               </div>
             ) : (
@@ -982,6 +1001,14 @@ function App() {
             data: d,
             act,
             commands,
+            shortcuts,
+            pins,
+            togglePin,
+            still,
+            setStill: (v) => {
+              localStorage.setItem("still", v ? "yes" : "no");
+              reduce(v);
+            },
             error,
             clear: () => warn(""),
             attach: (f) => {

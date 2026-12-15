@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import {
   X,
+  Pin,
   Check,
   FolderOpen,
   Search,
@@ -602,6 +603,11 @@ export function Modal({
   data,
   act,
   commands,
+  shortcuts,
+  pins,
+  togglePin,
+  still,
+  setStill,
   attach,
   error,
   clear,
@@ -643,6 +649,44 @@ export function Modal({
       </form>
     );
   if (panel === "Models") content = <Models {...{ data, act, close }} />;
+  if (panel === "Tools")
+    content = (
+      <div className="toolShelf">
+        {shortcuts.map(({ icon: Icon, id, name, detail, action }, i) => {
+          const pinned = pins.includes(id);
+          return (
+            <React.Fragment key={id}>
+              {i === 0 && <h4>Work with Atlas</h4>}
+              {i === 3 && <h4>Advanced</h4>}
+              <div className="pinRow">
+                <button
+                  autoFocus={i === 0}
+                  aria-label={name}
+                  onClick={() => {
+                    close();
+                    action();
+                  }}
+                >
+                  <Icon />
+                  <div>
+                    {name}
+                    <small>{detail}</small>
+                  </div>
+                </button>
+                <Btn
+                  title={(pinned ? "Unpin " : "Pin ") + name}
+                  aria-pressed={pinned}
+                  onClick={() => togglePin(id)}
+                >
+                  <Pin fill={pinned ? "currentColor" : "none"} />
+                </Btn>
+              </div>
+            </React.Fragment>
+          );
+        })}
+        <p className="muted">Pin a tool to keep it in the sidebar.</p>
+      </div>
+    );
   if (panel === "Settings")
     content = (
       <>
@@ -677,6 +721,21 @@ export function Modal({
               >
                 <Icon />
                 {value}
+              </button>
+            ))}
+          </div>
+        </label>
+        <label>
+          Motion
+          <div className="segments">
+            {["Follow system", "Reduce motion"].map((name, i) => (
+              <button
+                key={name}
+                className={still === !!i ? "on" : ""}
+                aria-pressed={still === !!i}
+                onClick={() => setStill(!!i)}
+              >
+                {name}
               </button>
             ))}
           </div>

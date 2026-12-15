@@ -1,4 +1,4 @@
-import React, { memo } from "react";
+import React, { memo, useLayoutEffect, useRef } from "react";
 
 export const Logo = ({ size = 30 }) => (
   <svg
@@ -39,73 +39,135 @@ function mountain(x, z) {
     3 * Math.sin(x / 36 + z * 10)
   );
 }
-function point(i, j) {
-  const z = j / 65,
-    x = i * 3.6 + z * 34 - 17;
-  return x.toFixed(1) + "," + mountain(x, z).toFixed(1);
-}
-const paths = Array.from(
-  { length: 66 },
-  (_, j) => "M" + Array.from({ length: 156 }, (_, i) => point(i, j)).join(" L"),
-);
-export const Terrain = memo(function Terrain() {
-  return (
-    <svg
-      className="terrain"
-      viewBox="0 0 560 162"
-      fill="none"
-      aria-hidden="true"
-    >
-      <defs>
-        <linearGradient id="fade">
-          <stop stopColor="white" stopOpacity="0" />
-          <stop offset=".23" stopColor="white" />
-          <stop offset=".77" stopColor="white" />
-          <stop offset="1" stopColor="white" stopOpacity="0" />
-        </linearGradient>
-        <linearGradient id="floor" x2="0" y2="1">
-          <stop offset=".4" stopColor="white" />
-          <stop offset=".96" stopColor="white" stopOpacity="0" />
-        </linearGradient>
-        <mask id="a">
-          <rect width="560" height="162" fill="url(#fade)" />
-        </mask>
-        <mask id="b">
-          <rect width="560" height="162" fill="url(#floor)" />
-        </mask>
-        <pattern id="dots" width="13" height="13" patternUnits="userSpaceOnUse">
-          <circle cx="5" cy="5" r=".68" fill="currentColor" opacity=".35" />
-        </pattern>
-      </defs>
-      <g mask="url(#a)">
-        <g mask="url(#b)">
-          <rect x="0" y="20" width="560" height="140" fill="url(#dots)" />
-          {[
-            [78, 65],
-            [155, 28],
-            [322, 15],
-            [464, 44],
-            [412, 22],
-          ].map(([x, y]) => (
-            <path
-              key={x}
-              d={"M" + (x - 3.5) + " " + y + "h7m-3.5 -3.5v7"}
-              stroke="currentColor"
-              opacity=".65"
-            />
-          ))}
-          {paths.map((d, i) => (
-            <path
-              key={i}
-              d={d + " V165H-20Z"}
-              stroke="currentColor"
-              strokeWidth=".85"
-              strokeOpacity={0.48 + 0.42 * Math.sin(i * 0.15) ** 2}
-              fill="var(--bg)"
-            />
-          ))}
-        </g>
-      </g>
-    </svg>
-  );
+
+// Precompute the height field and two components of a travelling wave.
+// Each frame only needs one sine/cosine pair for the entire landscape.
+const ridges = Array.from({ length: 66 }, (_, j) => {
+  const z = j / 65;
+  return Array.from({ length: 156 }, (_, i) => {
+    const x = i * 3.6 + z * 34 - 17,
+      y = mountain(x, z);
+    const phase = x / 47 - z * 7;
+    const amplitude = Math.max(0, 94 + z * 56 - y) * 0.066;
+    return [x, y, amplitude * Math.cos(phase), amplitude * Math.sin(phase)];
+  });
+});
+export const Terrain = memo(function Terrain({ theme, paused }) {
+  const ref = useRef(),
+    progress = useRef(0);
+  useLayoutEffect(() => {
+    const canvas = ref.current;
+    const ctx = canvas.getContext("2d");
+    const style = getComputedStyle(canvas);
+    const stroke = style.color,
+      fill = style.getPropertyValue("--bg");
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    let frame,
+      last = 0,
+      phase = progress.current;
+    function paint() {
+      const scale = Math.min(canvas.width / 560, canvas.height / 162);
+      if (!scale) return;
+      ctx.resetTransform();
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.translate(
+        (canvas.width - 560 * scale) / 2,
+        (canvas.height - 162 * scale) / 2,
+      );
+      ctx.scale(scale, scale);
+      ctx.fillStyle = ctx.strokeStyle = stroke;
+      ctx.globalAlpha = 0.35;
+      ctx.beginPath();
+      for (let x = 5; x < 560; x += 13)
+        for (let y = 31; y < 150; y += 13) {
+          ctx.moveTo(x + 0.68, y);
+          ctx.arc(x, y, 0.68, 0, Math.PI * 2);
+        }
+      ctx.fill();
+      ctx.globalAlpha = 0.65;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (const [x, y] of [
+        [78, 65],
+        [155, 28],
+        [322, 15],
+        [464, 44],
+        [412, 22],
+      ]) {
+        ctx.moveTo(x - 3.5, y);
+        ctx.lineTo(x + 3.5, y);
+        ctx.moveTo(x, y - 3.5);
+        ctx.lineTo(x, y + 3.5);
+      }
+      ctx.stroke();
+      const sin = Math.sin(phase),
+        cos = Math.cos(phase);
+      ctx.fillStyle = fill;
+      ctx.lineWidth = 0.85;
+      ridges.forEach((row, i) => {
+        ctx.beginPath();
+        for (const [x, y, a, b] of row) ctx.lineTo(x, y + a * sin + b * cos);
+        ctx.lineTo(580, 165);
+        ctx.lineTo(-20, 165);
+        ctx.globalAlpha = 1;
+        ctx.fill();
+        ctx.globalAlpha = 0.48 + 0.42 * Math.sin(i * 0.15) ** 2;
+        ctx.stroke();
+      });
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = "destination-in";
+      const fade = ctx.createLinearGradient(0, 0, 560, 0);
+      const floor = ctx.createLinearGradient(0, 0, 0, 162);
+      for (const [x, c] of [
+        [0, "transparent"],
+        [0.23, "black"],
+        [0.77, "black"],
+        [1, "transparent"],
+      ])
+        fade.addColorStop(x, c);
+      floor.addColorStop(0.4, "black");
+      floor.addColorStop(0.96, "transparent");
+      for (const mask of [fade, floor]) {
+        ctx.fillStyle = mask;
+        ctx.fillRect(-25, 0, 610, 166);
+      }
+      ctx.globalCompositeOperation = "source-over";
+    }
+    function tick(t) {
+      if (t - last >= 1000 / 30 - 1) {
+        phase += Math.min(t - last, 80) * 0.00058;
+        last = t;
+        paint();
+      }
+      frame = requestAnimationFrame(tick);
+    }
+    function sync() {
+      cancelAnimationFrame(frame);
+      const ratio = Math.min(2, window.devicePixelRatio);
+      canvas.width = Math.round(canvas.clientWidth * ratio);
+      canvas.height = Math.round(canvas.clientHeight * ratio);
+      paint();
+      if (
+        !paused &&
+        !document.hidden &&
+        !reduced.matches &&
+        canvas.width &&
+        canvas.height
+      )
+        frame = requestAnimationFrame(tick);
+    }
+    const resize = new ResizeObserver(sync);
+    resize.observe(canvas);
+    reduced.addEventListener("change", sync);
+    document.addEventListener("visibilitychange", sync);
+    sync();
+    return () => {
+      progress.current = phase;
+      cancelAnimationFrame(frame);
+      resize.disconnect();
+      reduced.removeEventListener("change", sync);
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, [theme, paused]);
+  return <canvas ref={ref} className="terrain" aria-hidden="true" />;
 });

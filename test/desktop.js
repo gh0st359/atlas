@@ -90,7 +90,33 @@ try {
   };
   await page.locator("textarea").waitFor();
   await shot("home");
-  await button("Workbench").click();
+  async function openTool(name) {
+    await button("Tools").click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name, exact: true })
+      .click();
+  }
+  const terrain = () =>
+    page.locator(".terrain").evaluate((el) => el.toDataURL());
+  const first = await terrain();
+  await page.waitForFunction(
+    (start) => document.querySelector(".terrain").toDataURL() !== start,
+    first,
+  );
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.waitForTimeout(150);
+  const still = await terrain();
+  await page.waitForTimeout(170);
+  assert.ok(still === (await terrain()));
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await button("Tools").click();
+  await button("Pin Workbench").click();
+  await shot("tools");
+  await page.keyboard.press("Escape");
+  await button("Workbench").waitFor();
+  await button("Unpin Workbench").click();
+  await openTool("Workbench");
   await page
     .locator(".blankBench")
     .getByRole("button", { name: "New file" })
@@ -124,7 +150,7 @@ try {
   );
   await shot("bench");
   await button("Back to session").click();
-  await button("Visual workspace").click();
+  await openTool("Visual workspace");
   await page
     .getByLabel("Page URL")
     .fill("http://127.0.0.1:" + server.address().port + "/brief");
@@ -133,7 +159,7 @@ try {
   await shot("browser");
   await button("Attach to chat").click();
   await page.locator(".screenChip").click();
-  await button("Intelligence").click();
+  await openTool("Intelligence");
   await page
     .getByLabel("Memory text")
     .fill("Use a short executive summary for customer proposals.");
@@ -158,7 +184,7 @@ try {
       cases: [{ id: "month", prompt: "Which month?", exact: "June" }],
     }),
   );
-  await button("Intelligence").click();
+  await openTool("Intelligence");
   await button("Lab").click();
   await button("Run checks").click();
   await page.getByText("1 / 1", { exact: true }).waitFor();
@@ -265,7 +291,7 @@ try {
   await page.locator(".app.dark").waitFor();
   await page.keyboard.press("Escape");
   await shot("dark");
-  await button("Arena").click();
+  await openTool("Arena");
   await page
     .getByLabel("Arena task")
     .fill("Write a welcome file in the project root.");
@@ -294,7 +320,7 @@ try {
   assert.equal(fs.existsSync(path.join(root, "hello.txt")), false);
   // Activity hides the sidebar on compact displays.
   await button("Close activity").click();
-  await button("Arena").click();
+  await openTool("Arena");
   await page
     .getByLabel("Arena task")
     .fill("Write a welcome file for later verification.");
@@ -340,7 +366,7 @@ try {
     path.join(root, "billing.ts"),
     'import { calculateRate } from "./rates";\nexport const total = calculateRate(3);',
   );
-  await button("Code intelligence").click();
+  await openTool("Code intelligence");
   await button("calculateRate in rates.ts").click();
   await page.getByPlaceholder("New symbol name").fill("hourlyRate");
   await shot("code");
@@ -361,7 +387,7 @@ try {
     /calculateRate/,
   );
   await button("Close activity").click();
-  await button("Missions").click();
+  await openTool("Missions");
   await button("Local diagnostics").click();
   await page
     .getByLabel("Mission goal")
@@ -373,7 +399,7 @@ try {
   await shot("mission");
   await button("Open report").click();
   await page.getByText("Diagnostics", { exact: true }).first().waitFor();
-  await button("Missions").click();
+  await openTool("Missions");
   await button("Local diagnostics").click();
   await page.getByLabel("Mission goal").fill("Later check");
   await button("Schedule").click();

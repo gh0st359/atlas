@@ -40,8 +40,16 @@ export function Tabs({ names, tab, set }) {
     </div>
   );
 }
-export function Intelligence({ d, act, error, auto, useAuto, ...shell }) {
-  const [tab, pick] = useState("Memory"),
+export function Intelligence({
+  d,
+  act,
+  error,
+  auto,
+  useAuto,
+  initial,
+  ...shell
+}) {
+  const [tab, pick] = useState(initial || "Memory"),
     [res, set] = useState({ facts: [], usage: [] }),
     [text, edit] = useState(""),
     [tags, tag] = useState(""),

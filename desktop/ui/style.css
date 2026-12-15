@@ -856,3 +856,93 @@ summary {
   padding: 12px;
   border-radius: 9px;
 }
+.pushEnd {
+  margin-left: auto;
+  color: var(--muted);
+}
+.sidebar nav {
+  overflow-y: auto;
+  flex-shrink: 1;
+  min-height: 157px;
+}
+.sidebar nav > button {
+  flex: none;
+}
+.pinRow {
+  display: flex;
+  align-items: center;
+  border-radius: 9px;
+}
+.pinRow > button:first-child {
+  flex: 1;
+  justify-content: start;
+  text-align: left;
+  min-width: 0;
+}
+.pinRow .icon[aria-pressed="true"],
+.toolShelf .pinRow > button:first-child > svg {
+  color: var(--accent);
+}
+nav .pinRow .icon {
+  opacity: 0;
+  min-height: 30px;
+}
+nav .pinRow:hover .icon,
+nav .pinRow:focus-within .icon {
+  opacity: 1;
+}
+.toolShelf h4:first-child {
+  margin-top: 0;
+}
+.toolShelf .pinRow > button:first-child {
+  gap: 14px;
+  padding: 10px;
+}
+.toolShelf small {
+  display: block;
+  font-weight: 400;
+  white-space: normal;
+}
+.toolShelf p {
+  margin: 15px 0 0;
+  padding-top: 15px;
+  border-top: 1px solid var(--line);
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+.popup,
+.modal,
+.intro,
+.approval,
+.screenChip,
+.chips {
+  animation: reveal 155ms ease-out;
+}
+.sidebar,
+.review,
+.studioScroll,
+.scroll,
+.overlay {
+  animation: appear 130ms ease-out;
+}
+.still * {
+  animation: none !important;
+  transition: none !important;
+}
+.send:active:not(:disabled) {
+  transform: scale(0.94);
+}
+.controls .send {
+  transition:
+    transform 0.14s,
+    filter 0.14s;
+}
