@@ -352,7 +352,7 @@ try {
   await visit(
     "http://127.0.0.1:" + server.address().port + "/brief?day=monday",
   );
-  const trip = page.getByRole("tab", { name: "Travel plan" });
+  const trip = page.getByRole("tab", { name: "Travel plan", selected: true });
   await trip.waitFor();
   await page.waitForFunction(
     () => !document.querySelector(".addPage")?.disabled,
@@ -471,7 +471,7 @@ try {
   await page.getByRole("tab", { name: "Directions" }).waitFor();
   await page.locator(".chosen button[title='Close tab']").click();
   await trip.waitFor();
-  await button("Close tab").click();
+  await page.locator(".chosen button[title='Close tab']").click();
   await page.locator(".dock").waitFor({ state: "hidden" });
   await page.keyboard.press("Control+n");
   await openTool("Arena");
