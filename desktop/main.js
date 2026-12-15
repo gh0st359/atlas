@@ -1,3 +1,4 @@
+import { Selections } from "./attachments.js";
 import pkg from "../package.json" with { type: "json" };
 import { experiments, experiment, evaluate, adopt } from "../src/lab.js";
 import {
@@ -59,6 +60,7 @@ import { draftSkill, saveSkill } from "../src/learning.js";
 import { skills } from "../src/tools.js";
 
 app.setName("Atlas");
+const picked = new Selections();
 let win, root, session, active, pending, steering;
 let background, drafting;
 async function tick() {
@@ -120,10 +122,11 @@ function cancel() {
 function emit(e) {
   if (!win || win.isDestroyed()) return;
   if (e.type === "message") {
-    const { role, text, name, error, id, calls, model, usage } = e.message;
+    const { role, text, name, error, id, calls, model, usage, files } =
+      e.message;
     e = {
       type: "message",
-      message: { role, text, name, error, id, calls, model, usage },
+      message: { role, text, name, error, id, calls, model, usage, files },
     };
   }
   win.webContents.send("atlas:event", e);
@@ -189,6 +192,12 @@ async function action(_, op, data) {
   }
   if (active) throw Error("Stop the active task first.");
   switch (op) {
+    case "attach-picked":
+      return picked.add(data);
+    case "detach":
+      return picked.remove(data);
+    case "clear-picked":
+      return picked.clear();
     case "workbench": {
       if (!root || root !== data.root) throw Error("Select a folder first");
       const { workbench } = await import("../src/workbench.js");
@@ -451,6 +460,7 @@ async function action(_, op, data) {
           mode: data.mode,
           model: data.model,
           files: data.files,
+          picked: picked.read(data.picked || []),
           screen: data.screen,
           reasoning: config().reasoning,
           signal: active.signal,
@@ -503,9 +513,13 @@ async function launch() {
   win.webContents.session.setPermissionRequestHandler((_w, _p, cb) =>
     cb(false),
   );
+  win.webContents.on("did-start-navigation", (e) => {
+    if (e.isMainFrame) picked.clear();
+  });
   win.once("ready-to-show", () => win.show());
   win.on("closed", () => {
     cancel();
+    picked.clear();
     background?.abort();
     drafting?.controller.abort();
     win = null;

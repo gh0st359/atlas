@@ -102,3 +102,28 @@ test("keyboard picker ranks prefixes ahead of subsequences and server requests u
   );
   assert.equal((await language(root, args)).contents, "python hello 2");
 });
+test("desktop file grants are scoped snapshots, removable and subject to protected paths", async () => {
+  const { Selections } = await import("../desktop/attachments.js");
+  const picks = new Selections();
+  put("choice.txt", "Selected");
+  put(".env.local", "Omit");
+  const file = path.join(root, "choice.txt");
+  const { items, errors } = await picks.add([
+    file,
+    file,
+    path.join(root, ".env.local"),
+    root,
+  ]);
+  assert.equal(errors.length, 2);
+  assert.match(errors[0], /Protected/);
+  assert.equal(items.length, 1);
+  assert.deepEqual(Object.keys(items[0]), ["id", "name"]);
+  put("choice.txt", "Replacement");
+  const id = items[0].id;
+  assert.equal(picks.read([id])[0].extra, "\n\n--- choice.txt ---\nSelected");
+  picks.remove(id);
+  assert.throws(() => picks.read([id]));
+  const again = await picks.add([file]);
+  picks.clear();
+  assert.throws(() => picks.read([again.items[0].id]));
+});

@@ -10,7 +10,6 @@ import {
   SquarePen,
   Folder,
   FolderOpen,
-  Plus,
   Search,
   Settings,
   PanelLeft,
@@ -118,8 +117,8 @@ function Thread({ editDraft, messages, draft, status, output, tool, busy }) {
             return (
               <div key={i} className="question">
                 {m.text}
-                {m.files?.map((f) => (
-                  <small key={f}>
+                {m.files?.map((f, i) => (
+                  <small key={i + f}>
                     <Paperclip size={13} /> {f}
                   </small>
                 ))}
@@ -275,7 +274,49 @@ function App() {
     changeView(next);
     setRunId(id);
   }
-  const input = useRef();
+  const input = useRef(),
+    picker = useRef(),
+    generation = useRef(0);
+  const [picked, selectFiles] = useState([]),
+    [reading, read] = useState(false),
+    [dropping, drag] = useState(false);
+  function clearPicked() {
+    generation.current++;
+    selectFiles([]);
+    read(false);
+    api.call("clear-picked").catch((e) => warn(e.message));
+  }
+  async function addFiles(files) {
+    if (!files.length || busy || reading || panel || view) return;
+    const version = generation.current;
+    warn("");
+    read(true);
+    try {
+      const { items, errors } = await api.attach(files);
+      if (version !== generation.current) return;
+      selectFiles(items);
+      if (errors.length) warn(errors.join("\n"));
+    } catch (e) {
+      if (version === generation.current) warn(e.message);
+    } finally {
+      if (version === generation.current) {
+        read(false);
+        focus();
+      }
+    }
+  }
+  useEffect(() => {
+    const prevent = (e) => {
+      e.preventDefault();
+      if (e.type === "drop") drag(false);
+    };
+    window.addEventListener("dragover", prevent);
+    window.addEventListener("drop", prevent);
+    return () => {
+      window.removeEventListener("dragover", prevent);
+      window.removeEventListener("drop", prevent);
+    };
+  }, []);
   const [dark, isDark] = useState(
     () => matchMedia("(prefers-color-scheme: dark)").matches,
   );
@@ -310,7 +351,10 @@ function App() {
             "code-apply",
           ].includes(op)
         ) {
+          if (op === "workspace" && result.session?.id === d.session?.id)
+            return result;
           if (op !== "workspace") navigate("");
+          if (op !== "workspace" || d.root) clearPicked();
           attach([]);
           screenshot(null);
           if (op !== "workspace") type("");
@@ -377,12 +421,14 @@ function App() {
       }
       if ((e.metaKey || e.ctrlKey) && !busy && !panel) {
         const action = {
+          ...(e.shiftKey && !view
+            ? { o: () => picker.current?.click() }
+            : { o: () => act("workspace") }),
           k: () => show("Search"),
           ...(e.shiftKey ? { a: () => navigate("arena") } : {}),
           n: fresh,
           b: () => toggle((x) => !x),
           ",": () => show("Settings"),
-          o: () => act("workspace"),
         }[e.key.toLowerCase()];
         if (action) {
           e.preventDefault();
@@ -410,6 +456,7 @@ function App() {
   const empty = !messages.length;
   const [label, Mode] = modes[mode];
   async function submit() {
+    if (reading) return;
     if (busy) {
       if (!prompt.trim()) return;
       try {
@@ -425,7 +472,13 @@ function App() {
     if (!d.selected && !auto) return show("Models");
     if (!prompt.trim()) return focus();
     const task = prompt.trim();
-    push([{ role: "user", text: task, files }]);
+    push([
+      {
+        role: "user",
+        text: task,
+        files: [...files, ...picked.map((f) => f.name)],
+      },
+    ]);
     type("");
     wait(true);
     pop("");
@@ -433,6 +486,7 @@ function App() {
       prompt: task,
       screen,
       files,
+      picked: picked.map((f) => f.id),
       mode,
       model: auto ? "auto" : d.selected,
     });
@@ -440,6 +494,7 @@ function App() {
       type(task);
     else {
       attach([]);
+      clearPicked();
       screenshot(null);
     }
     push([]);
@@ -455,6 +510,15 @@ function App() {
   const shortcuts = tools.map((t) => ({ ...t, action: () => navigate(t.id) }));
   const commands = [
     ...shortcuts,
+    {
+      icon: Paperclip,
+      name: "Attach files from computer",
+      detail: key + " Shift O",
+      action: () => {
+        navigate("");
+        picker.current.click();
+      },
+    },
     {
       icon: LayoutGrid,
       name: "Tools",
@@ -514,8 +578,11 @@ function App() {
             })),
           {
             icon: Paperclip,
-            name: "Attach file",
-            action: () => show("Attach files"),
+            name: "Find file in workspace",
+            action: () => {
+              navigate("");
+              show("Attach files");
+            },
           },
           {
             icon: History,
@@ -696,7 +763,34 @@ function App() {
           runId={runId}
         />
       ) : (
-        <main>
+        <main
+          className="chat"
+          onDragOver={(e) => {
+            if (
+              !e.dataTransfer.types.includes("Files") ||
+              busy ||
+              reading ||
+              panel
+            )
+              return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = "copy";
+            drag(true);
+          }}
+          onDragLeave={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget)) drag(false);
+          }}
+          onDrop={(e) => {
+            e.preventDefault();
+            drag(false);
+            addFiles(Array.from(e.dataTransfer.files));
+          }}
+        >
+          {dropping && (
+            <div className="dropTarget">
+              <Paperclip /> Drop files to attach
+            </div>
+          )}
           <header>
             {!side && (
               <Btn title="Expand sidebar" onClick={() => toggle(true)}>
@@ -822,15 +916,39 @@ function App() {
                       <X />
                     </button>
                   )}
-                  {files.length > 0 && (
+                  {(files.length > 0 || !!picked.length || reading) && (
                     <div className="chips">
+                      {reading && <small role="status">Reading files…</small>}
+                      {picked.map(({ name, id }) => (
+                        <button
+                          key={id}
+                          title={name}
+                          aria-label={"Remove " + name}
+                          disabled={busy || reading}
+                          onClick={async () => {
+                            try {
+                              await api.call("detach", id);
+                              selectFiles((list) =>
+                                list.filter((f) => f.id !== id),
+                              );
+                            } catch (e) {
+                              warn(e.message);
+                            }
+                          }}
+                        >
+                          <File />
+                          <span>{name}</span>
+                          <X />
+                        </button>
+                      ))}
                       {files.map((f) => (
                         <button
                           key={f}
+                          disabled={busy}
                           onClick={() => attach(files.filter((x) => x !== f))}
                         >
                           <File />
-                          {base(f)}
+                          <span>{base(f)}</span>
                           <X />
                         </button>
                       ))}
@@ -866,13 +984,11 @@ function App() {
                   />
                   <div className="controls">
                     <Btn
-                      title="Attach file"
-                      disabled={busy}
-                      onClick={() =>
-                        show(d.root ? "Attach files" : "Workspace")
-                      }
+                      title="Attach files"
+                      disabled={busy || reading}
+                      onClick={() => picker.current.click()}
                     >
-                      <Plus size={19} />
+                      <Paperclip size={19} />
                     </Btn>
                     <i />
                     <div className="anchor">
@@ -945,6 +1061,7 @@ function App() {
                     )}
                     <button
                       className="send"
+                      disabled={reading}
                       title={busy ? "Stop" : "Send"}
                       onClick={busy ? () => act("stop") : submit}
                     >
@@ -992,6 +1109,18 @@ function App() {
       {!view && review && (
         <Review s={s} act={act} busy={busy} close={() => inspect(false)} />
       )}
+      <input
+        hidden
+        ref={picker}
+        type="file"
+        multiple
+        aria-label="Choose files"
+        onChange={(e) => {
+          const files = Array.from(e.target.files);
+          e.target.value = "";
+          addFiles(files);
+        }}
+      />
       {panel && (
         <Modal
           key={panel}

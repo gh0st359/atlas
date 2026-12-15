@@ -295,6 +295,7 @@ export async function run(
     prompt,
     model,
     files = [],
+    picked = [],
     screen,
     mode = "agent",
     reasoning = "off",
@@ -316,10 +317,11 @@ export async function run(
     steps > 200
   )
     throw Error("Invalid run settings");
+  const names = [...files, ...picked.map((f) => f.name)];
   const routing = route(
     model,
     prompt,
-    screen ? [...files, "image.png"] : files,
+    screen ? [...names, "image.png"] : names,
   );
   const provider = lookup(routing.model);
   const facts =
@@ -331,9 +333,16 @@ export async function run(
     role: "user",
     turn: randomUUID(),
     text: prompt,
-    files,
+    files: names,
     ...(await attachments(session.root, files, signal)),
   };
+  for (const file of picked) {
+    input.extra += file.extra;
+    input.images.push(...file.images);
+  }
+  if (input.images.length > 4) throw Error("Attach up to four images.");
+  if (input.extra.length > 60000)
+    throw Error("Attached text exceeds 60,000 characters.");
   if (screen) {
     if (
       typeof screen !== "string" ||

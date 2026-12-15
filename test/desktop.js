@@ -90,6 +90,36 @@ try {
   };
   await page.locator("textarea").waitFor();
   await shot("home");
+  const firstFile = path.join(dir, "Trip budget.txt"),
+    secondFile = path.join(dir, "Packing list.md");
+  fs.writeFileSync(firstFile, "Original budget");
+  fs.writeFileSync(secondFile, "Towels");
+  const chooser = page.waitForEvent("filechooser");
+  await button("Attach files").click();
+  const picker = await chooser;
+  assert.ok(picker.isMultiple());
+  await picker.setFiles([firstFile, secondFile]);
+  await button("Remove Trip budget.txt").waitFor();
+  await button("Remove Packing list.md").click();
+  await button("Remove Trip budget.txt").click();
+  await page.locator(".chips").waitFor({ state: "hidden" });
+  const source = await page.evaluateHandle(() => {
+    const input = document.createElement("input");
+    input.type = "file";
+    document.body.append(input);
+    return input;
+  });
+  await source.asElement().setInputFiles(firstFile);
+  await source.evaluate((input) => {
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(input.files[0]);
+    document
+      .querySelector(".chat")
+      .dispatchEvent(new DragEvent("drop", { bubbles: true, dataTransfer }));
+    input.remove();
+  });
+  await button("Remove Trip budget.txt").waitFor();
+  await button("Remove Trip budget.txt").click();
   async function openTool(name) {
     await button("Tools").click();
     await page

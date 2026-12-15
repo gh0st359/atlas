@@ -6,6 +6,7 @@ directories:
 files:
   - src/**/*
   - desktop/main.js
+  - desktop/attachments.js
   - desktop/icon.png
   - desktop/preload.cjs
   - desktop/dist/**/*
