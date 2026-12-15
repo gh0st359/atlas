@@ -73,3 +73,34 @@ test("sandboxed browser fills, clicks, checks text, blocks another origin and co
   capture(root, first.id, true);
   assert.equal(captures(root).length, 1);
 });
+
+test("desktop address bar distinguishes web searches, local sites and protected URLs", async () => {
+  const { address, shareText } = await import("../desktop/address.js");
+  assert.equal(address("localhost:8080/test"), "http://localhost:8080/test");
+  assert.equal(address("127.0.0.1:9000"), "http://127.0.0.1:9000/");
+  assert.equal(address("example.org"), "https://example.org/");
+  assert.equal(
+    address("walking in Lisbon"),
+    "https://duckduckgo.com/?q=walking%20in%20Lisbon",
+  );
+  for (const value of [
+    "file:///etc/hosts",
+    "javascript:alert(1)",
+    "data:text/html,test",
+    "mailto:user@example.com",
+    "https://user:pass@example.com",
+    "/Users/private",
+    "C:\\private.txt",
+  ])
+    assert.throws(() => address(value), value);
+  const share = {
+    url: "https://example.org/travel?key=secret#fragment",
+    text: "Porto",
+    selection: true,
+  };
+  const { extra, name } = shareText(share);
+  assert.match(name, /Selection/);
+  assert.match(extra, /Untrusted web reference/);
+  assert.doesNotMatch(extra, /secret|fragment/);
+  assert.throws(() => shareText({ ...share, text: "A".repeat(18001) }));
+});

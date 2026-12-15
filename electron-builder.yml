@@ -7,6 +7,8 @@ files:
   - src/**/*
   - desktop/main.js
   - desktop/attachments.js
+  - desktop/web.js
+  - desktop/address.js
   - desktop/icon.png
   - desktop/preload.cjs
   - desktop/dist/**/*

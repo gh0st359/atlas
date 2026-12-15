@@ -1,9 +1,11 @@
+import { Dock } from "./dock";
 import React, { useEffect, useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import Markdown from "react-markdown";
 import gfm from "remark-gfm";
 import {
   ArrowUp,
+  Globe,
   LayoutGrid,
   Pin,
   Square,
@@ -96,7 +98,23 @@ function CopyText({ text }) {
     </Btn>
   );
 }
-function Thread({ editDraft, messages, draft, status, output, tool, busy }) {
+function linkDomain(href) {
+  try {
+    return new URL(href).hostname;
+  } catch {
+    return "";
+  }
+}
+function Thread({
+  browse,
+  editDraft,
+  messages,
+  draft,
+  status,
+  output,
+  tool,
+  busy,
+}) {
   const ref = useRef(),
     pin = useRef(true);
   useEffect(() => {
@@ -168,11 +186,22 @@ function Thread({ editDraft, messages, draft, status, output, tool, busy }) {
               <Markdown
                 remarkPlugins={[gfm]}
                 components={{
-                  a: ({ children, href }) => (
-                    <span title={href} className="link">
-                      {children} ({href})
-                    </span>
-                  ),
+                  a: ({ children, href }) =>
+                    /^https?:\/\//i.test(href) ? (
+                      <a
+                        href={href}
+                        className="link"
+                        title={"Open in browser · " + href}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          browse(href);
+                        }}
+                      >
+                        {children} <small>({linkDomain(href)})</small>
+                      </a>
+                    ) : (
+                      <span>{children}</span>
+                    ),
                   img: ({ alt }) => <span>{alt}</span>,
                 }}
               >
@@ -252,7 +281,7 @@ function App() {
     [mode, change] = useState("agent");
   const [panel, show] = useState(""),
     [menu, pop] = useState(""),
-    [side, toggle] = useState(true),
+    [sidebar, toggle] = useState(true),
     [review, inspect] = useState(false);
   const [error, warn] = useState(""),
     [busy, wait] = useState(false),
@@ -268,7 +297,38 @@ function App() {
     [queued, queue] = useState(0);
   const [live, setLive] = useState(""),
     [runId, setRunId] = useState();
+  const [dock, openDock] = useState(null),
+    [wide, expand] = useState(false);
+  const [page, addPage] = useState(null),
+    [preview, editPage] = useState(null);
+  const [compact, small] = useState(() => window.innerWidth < 1100);
+  useEffect(() => {
+    const handle = () => small(window.innerWidth < 1100);
+    window.addEventListener("resize", handle);
+    return () => window.removeEventListener("resize", handle);
+  }, []);
+  const side = sidebar && !(compact && dock);
+  function hideBrowser() {
+    openDock(null);
+    expand(false);
+    focus();
+  }
+  function browse(url) {
+    if (view && busy) return;
+    navigate("");
+    inspect(false);
+    openDock({ url });
+    expand(false);
+  }
+  function reviewPage(v) {
+    editPage(v);
+    show("Review web text");
+  }
   function navigate(next, id) {
+    if (next) {
+      openDock(null);
+      expand(false);
+    }
     warn("");
     pop("");
     changeView(next);
@@ -282,6 +342,8 @@ function App() {
     [dropping, drag] = useState(false);
   function clearPicked() {
     generation.current++;
+    addPage(null);
+    editPage(null);
     selectFiles([]);
     read(false);
     api.call("clear-picked").catch((e) => warn(e.message));
@@ -353,7 +415,10 @@ function App() {
         ) {
           if (op === "workspace" && result.session?.id === d.session?.id)
             return result;
-          if (op !== "workspace") navigate("");
+          if (op !== "workspace") {
+            navigate("");
+            expand(false);
+          }
           if (op !== "workspace" || d.root) clearPicked();
           attach([]);
           screenshot(null);
@@ -406,7 +471,10 @@ function App() {
       if (e.type === "worker") log("Researching · " + e.text);
       if (e.type === "plan")
         set((s) => ({ ...s, session: { ...s.session, plan: e.steps } }));
-      if (e.type === "approval") confirm(e);
+      if (e.type === "approval") {
+        expand(false);
+        confirm(e);
+      }
       if (["failure", "warning"].includes(e.type)) warn(e.text);
     });
   }, []);
@@ -415,19 +483,38 @@ function App() {
       if (e.key === "Escape") {
         if (panel) show("");
         else if (menu) pop("");
+        else if (wide) expand(false);
         else if (busy) act("stop");
+        else if (dock) hideBrowser();
         else if (view && !busy) navigate("");
         else inspect(false);
+      }
+      if (
+        (e.metaKey || e.ctrlKey) &&
+        !panel &&
+        !dock &&
+        e.key.toLowerCase() === "l" &&
+        !(busy && view)
+      ) {
+        e.preventDefault();
+        browse();
+        return;
       }
       if ((e.metaKey || e.ctrlKey) && !busy && !panel) {
         const action = {
           ...(e.shiftKey && !view
             ? { o: () => picker.current?.click() }
             : { o: () => act("workspace") }),
-          k: () => show("Search"),
+          k: () => {
+            pop("");
+            show("Search");
+          },
           ...(e.shiftKey ? { a: () => navigate("arena") } : {}),
           n: fresh,
-          b: () => toggle((x) => !x),
+          b: () => {
+            if (dock && compact) hideBrowser();
+            toggle(!side);
+          },
           ",": () => show("Settings"),
         }[e.key.toLowerCase()];
         if (action) {
@@ -487,6 +574,7 @@ function App() {
       screen,
       files,
       picked: picked.map((f) => f.id),
+      page,
       mode,
       model: auto ? "auto" : d.selected,
     });
@@ -509,6 +597,12 @@ function App() {
   }
   const shortcuts = tools.map((t) => ({ ...t, action: () => navigate(t.id) }));
   const commands = [
+    {
+      icon: Globe,
+      name: "Browser",
+      detail: key + " L",
+      action: () => browse(),
+    },
     ...shortcuts,
     {
       icon: Paperclip,
@@ -535,7 +629,10 @@ function App() {
       icon: PanelLeft,
       name: side ? "Collapse sidebar" : "Expand sidebar",
       detail: key + " B",
-      action: () => toggle(!side),
+      action: () => {
+        if (compact && dock) hideBrowser();
+        toggle(!side);
+      },
     },
     { icon: SquarePen, name: "New session", detail: key + " N", action: fresh },
     {
@@ -595,6 +692,7 @@ function App() {
             name: "Review changes",
             action: () => {
               navigate("");
+              hideBrowser();
               inspect(true);
             },
           },
@@ -644,6 +742,15 @@ function App() {
               onClick={() => show("Search")}
             >
               <Search /> Search<kbd>{key} K</kbd>
+            </button>
+            <button
+              aria-label="Browser"
+              aria-pressed={!!dock}
+              className={dock ? "on" : ""}
+              disabled={busy && !!view}
+              onClick={() => (dock ? hideBrowser() : browse())}
+            >
+              <Globe /> Browser <kbd>{key} L</kbd>
             </button>
             <button
               disabled={busy}
@@ -793,7 +900,13 @@ function App() {
           )}
           <header>
             {!side && (
-              <Btn title="Expand sidebar" onClick={() => toggle(true)}>
+              <Btn
+                title="Expand sidebar"
+                onClick={() => {
+                  if (compact && dock) hideBrowser();
+                  toggle(true);
+                }}
+              >
                 <PanelLeft />
               </Btn>
             )}
@@ -810,6 +923,14 @@ function App() {
             <span className="slash">/</span>
             <span className="title">{s?.title || "New session"}</span>
             <div className="spacer" />
+            {!side && (
+              <Btn
+                title="Toggle browser"
+                onClick={() => (dock ? hideBrowser() : browse())}
+              >
+                <Globe />
+              </Btn>
+            )}
             {!empty && (
               <div className="anchor">
                 <button
@@ -857,7 +978,10 @@ function App() {
               aria-label="Toggle activity"
               title="Toggle activity"
               className={"activity " + (review ? "on" : "")}
-              onClick={() => inspect(!review)}
+              onClick={() => {
+                if (dock) hideBrowser();
+                inspect(!review);
+              }}
             >
               <PanelRight />
               Activity{!!s?.changes.length && <em>{s.changes.length}</em>}
@@ -871,6 +995,7 @@ function App() {
               </div>
             ) : (
               <Thread
+                browse={browse}
                 editDraft={(v) => navigate("bench", v)}
                 {...{ messages, draft, status, tool, busy, output }}
               />
@@ -906,6 +1031,28 @@ function App() {
                 </div>
               ) : (
                 <div className="composer">
+                  {page && (
+                    <div className="pageChip">
+                      <button
+                        title="Edit web text"
+                        disabled={busy}
+                        onClick={() => reviewPage(page)}
+                      >
+                        <Globe />
+                        <span>
+                          {page.selection ? "Selection" : "Page"} ·{" "}
+                          {linkDomain(page.url)}
+                        </span>
+                      </button>
+                      <Btn
+                        title="Remove web text"
+                        disabled={busy}
+                        onClick={() => addPage(null)}
+                      >
+                        <X size={14} />
+                      </Btn>
+                    </div>
+                  )}
                   {screen && (
                     <button
                       className="screenChip"
@@ -1106,6 +1253,22 @@ function App() {
           </div>
         </main>
       )}
+      {!view && dock && (
+        <Dock
+          {...{ wide, expand, busy, reviewPage }}
+          request={dock}
+          close={hideBrowser}
+          obscured={!!(panel || ask || menu || dropping)}
+          search={() => {
+            if (!busy) show("Search");
+          }}
+          attachImage={(image) => {
+            screenshot(image);
+            expand(false);
+            focus();
+          }}
+        />
+      )}
       {!view && review && (
         <Review s={s} act={act} busy={busy} close={() => inspect(false)} />
       )}
@@ -1130,6 +1293,13 @@ function App() {
             data: d,
             act,
             commands,
+            preview,
+            editPage,
+            addPage: (v) => {
+              addPage(v);
+              expand(false);
+              focus();
+            },
             shortcuts,
             pins,
             togglePin,

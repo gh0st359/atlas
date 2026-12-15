@@ -1,3 +1,5 @@
+import { browser } from "./web.js";
+import { shareText } from "./address.js";
 import { Selections } from "./attachments.js";
 import pkg from "../package.json" with { type: "json" };
 import { experiments, experiment, evaluate, adopt } from "../src/lab.js";
@@ -61,6 +63,7 @@ import { skills } from "../src/tools.js";
 
 app.setName("Atlas");
 const picked = new Selections();
+let web;
 let win, root, session, active, pending, steering;
 let background, drafting;
 async function tick() {
@@ -134,6 +137,7 @@ function emit(e) {
 async function action(_, op, data) {
   if (!win || _.senderFrame !== win.webContents.mainFrame)
     throw Error("Invalid frame");
+  if (op.startsWith("web-")) return web(op, data);
   if (op === "steer") {
     if (!steering || !data?.trim()) throw Error("No running task");
     steering.push(data.trim());
@@ -460,7 +464,10 @@ async function action(_, op, data) {
           mode: data.mode,
           model: data.model,
           files: data.files,
-          picked: picked.read(data.picked || []),
+          picked: [
+            ...picked.read(data.picked || []),
+            ...(data.page ? [shareText(data.page)] : []),
+          ],
           screen: data.screen,
           reasoning: config().reasoning,
           signal: active.signal,
@@ -508,6 +515,7 @@ async function launch() {
       sandbox: true,
     },
   });
+  web = browser(win, emit);
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   win.webContents.on("will-navigate", (e) => e.preventDefault());
   win.webContents.session.setPermissionRequestHandler((_w, _p, cb) =>

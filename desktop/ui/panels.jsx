@@ -603,6 +603,9 @@ export function Modal({
   data,
   act,
   commands,
+  preview,
+  editPage,
+  addPage,
   shortcuts,
   pins,
   togglePin,
@@ -649,6 +652,38 @@ export function Modal({
       </form>
     );
   if (panel === "Models") content = <Models {...{ data, act, close }} />;
+  if (panel === "Review web text" && preview)
+    content = (
+      <div className="webReview">
+        <small>{preview.url}</small>
+        <textarea
+          aria-label="Web text"
+          value={preview.text}
+          maxLength={18000}
+          onChange={(e) => editPage({ ...preview, text: e.target.value })}
+        />
+        <small>
+          {preview.truncated ? "First 18,000 characters. " : ""}
+          {preview.selection ? "Selected text" : "Page text"} · Edit what you
+          want to share. The URL and text will be included when you send your
+          message.
+        </small>
+        <div className="actions">
+          <span />
+          <button onClick={close}>Cancel</button>
+          <button
+            className="primary"
+            disabled={!preview.text.trim()}
+            onClick={() => {
+              close();
+              addPage(preview);
+            }}
+          >
+            Add to message
+          </button>
+        </div>
+      </div>
+    );
   if (panel === "Tools")
     content = (
       <div className="toolShelf">

@@ -14,39 +14,50 @@ fs.writeFileSync(
   path.join(state, "config.json"),
   JSON.stringify({ recent: [root] }),
 );
+let received;
 const server = http.createServer(async (req, res) => {
   if (req.method === "GET") {
-    res.writeHead(200, { "content-type": "text/html" });
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+    if (req.url === "/route")
+      return res.end("<title>Directions</title><h1>Walk along the river.</h1>");
     return res.end(
-      "<title>Travel plan</title><style>body{font:20px system-ui;padding:60px;background:#f5f9ff;color:#2b365d}h1{font-size:64px;letter-spacing:-3px}</style><small>Itinerary · Monday</small><h1>Lisbon</h1><p>09:30 &nbsp; Meet at the station</p><p>12:00 &nbsp; Lunch by the river</p><p>14:15 &nbsp; Visit the design museum</p>",
+      "<title>Travel plan</title><style>body{font:20px system-ui;padding:60px;background:#f5f9ff;color:#2b365d}h1{font-size:64px;letter-spacing:-3px}</style><small>Itinerary · Monday</small><h1>Lisbon</h1><p>09:30 &nbsp; Meet at the station</p><p>12:00 &nbsp; Lunch by the river</p><p>14:15 &nbsp; Visit the design museum</p><a href=/route>Directions</a>",
     );
   }
   let body = "";
   for await (const chunk of req) body += chunk;
+  if (body.includes("Read my itinerary")) received = body;
   const done = JSON.parse(body).messages.at(-1).role === "tool";
   const learning = JSON.parse(body)
     .messages.at(-1)
     .content.startsWith("Summarize this session");
   const delta =
-    JSON.parse(body).messages.at(-1).content === "Which month?"
-      ? { content: "June" }
-      : learning
-        ? { content: "# Welcome files\nReview the wording first." }
-        : done
-          ? { content: "Saved **hello.txt**." }
-          : {
-              tool_calls: [
-                {
-                  index: 0,
-                  id: "call_1",
-                  function: {
-                    name: "write",
-                    arguments:
-                      '{"path":"hello.txt","content":"Welcome to Atlas"}',
+    received === body
+      ? {
+          content:
+            "Pack for a morning walk. [See directions](http://127.0.0.1:" +
+            server.address().port +
+            "/route)",
+        }
+      : JSON.parse(body).messages.at(-1).content === "Which month?"
+        ? { content: "June" }
+        : learning
+          ? { content: "# Welcome files\nReview the wording first." }
+          : done
+            ? { content: "Saved **hello.txt**." }
+            : {
+                tool_calls: [
+                  {
+                    index: 0,
+                    id: "call_1",
+                    function: {
+                      name: "write",
+                      arguments:
+                        '{"path":"hello.txt","content":"Welcome to Atlas"}',
+                    },
                   },
-                },
-              ],
-            };
+                ],
+              };
   res.writeHead(200, { "content-type": "text/event-stream" });
   res.end(
     "data: " +
@@ -129,6 +140,7 @@ try {
   }
   const terrain = () =>
     page.locator(".terrain").evaluate((el) => el.toDataURL());
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   const first = await terrain();
   await page.waitForFunction(
     (start) => document.querySelector(".terrain").toDataURL() !== start,
@@ -321,6 +333,147 @@ try {
   await page.locator(".app.dark").waitFor();
   await page.keyboard.press("Escape");
   await shot("dark");
+  const web = page.getByLabel("Search or enter address");
+  const visit = async (url) => {
+    await web.fill(url);
+    await web.press("Enter");
+  };
+  const liveView = () =>
+    app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()[0].contentView.children.some(
+        (v) => v.getVisible() && v.webContents?.getURL().startsWith("http:"),
+      ),
+    );
+  await page.keyboard.press("Control+l");
+  await page.getByRole("tab", { name: "New tab" }).waitFor();
+  await shot("dock");
+  await visit("file:///secret");
+  await page.locator(".dock .error").waitFor();
+  await visit(
+    "http://127.0.0.1:" + server.address().port + "/brief?day=monday",
+  );
+  const trip = page.getByRole("tab", { name: "Travel plan" });
+  await trip.waitFor();
+  await page.waitForFunction(
+    () => !document.querySelector(".addPage")?.disabled,
+  );
+  assert.equal(await liveView(), true);
+  const remote = async (code) =>
+    app.evaluate(
+      ({ webContents }, code) =>
+        webContents
+          .getAllWebContents()
+          .find((w) => w.getURL().startsWith("http://127.0.0.1:"))
+          .executeJavaScript(code, true),
+      code,
+    );
+  assert.equal(
+    await remote(
+      "typeof window.atlas + ' ' + typeof require + ' ' + typeof process",
+    ),
+    "undefined undefined undefined",
+  );
+  assert.equal(
+    await app.evaluate(
+      ({ webContents, session }) =>
+        webContents
+          .getAllWebContents()
+          .find((w) => w.getURL().startsWith("http://127.0.0.1:")).session ===
+        session.defaultSession,
+    ),
+    false,
+  );
+  await button("Find on page").click();
+  await page.getByLabel("Find text").fill("Lisbon");
+  await page
+    .locator(".pageFind small")
+    .getByText(/1 \/ 1/)
+    .waitFor();
+  await button("Close find").click();
+  await remote("document.querySelector('a').click()");
+  await page.getByRole("tab", { name: "Directions" }).waitFor();
+  await button("Back").click();
+  await trip.waitFor();
+  await button("Forward").click();
+  await page.getByRole("tab", { name: "Directions" }).waitFor();
+  await button("Back").click();
+  await trip.waitFor();
+  await button("New tab").click();
+  await page.getByRole("tab", { name: "New tab" }).waitFor();
+  await page.locator(".chosen button[title='Close tab']").click();
+  await trip.waitFor();
+  await button("Expand browser").click();
+  await button("Show chat").click();
+  await button("Hide browser").click();
+  assert.equal(await liveView(), false);
+  await button("Browser").click();
+  await trip.waitFor();
+  await page.keyboard.press("Control+k");
+  await page.getByRole("dialog").waitFor();
+  assert.equal(await liveView(), false);
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
+  await button("Attach page screenshot").click();
+  await page.locator(".screenChip").click();
+  await remote("getSelection().selectAllChildren(document.querySelector('p'))");
+  await button("Add to chat").click();
+  const excerpt = page.getByLabel("Web text", { exact: true });
+  await excerpt.waitFor();
+  assert.match(await excerpt.inputValue(), /Meet at the station/);
+  assert.doesNotMatch(await excerpt.inputValue(), /river/);
+  assert.equal(await liveView(), false);
+  await button("Add to message").click();
+  await button("Remove web text").click();
+  await remote("getSelection().removeAllRanges()");
+  await button("Add to chat").click();
+  await excerpt.waitFor();
+  assert.match(await excerpt.inputValue(), /river/);
+  await excerpt.fill("Meet at the station");
+  await button("Add to message").click();
+  await page.locator("input[type=file]").setInputFiles(firstFile);
+  await button("Remove Trip budget.txt").waitFor();
+  fs.writeFileSync(firstFile, "Replacement budget");
+  await page.getByLabel("Task", { exact: true }).fill("Read my itinerary");
+  await page.mouse.move(0, 0);
+  await shot("web-chat");
+  if (process.env.SHOTS && process.platform === "linux") {
+    const { execFileSync } = await import("node:child_process");
+    const { x, y, width, height } = await app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()[0].getContentBounds(),
+    );
+    execFileSync("ffmpeg", [
+      "-y",
+      "-loglevel",
+      "error",
+      "-f",
+      "x11grab",
+      "-draw_mouse",
+      "0",
+      "-video_size",
+      width + "x" + height,
+      "-i",
+      process.env.DISPLAY + "+" + x + "," + y,
+      "-frames:v",
+      "1",
+      path.join(process.env.SHOTS, "native.png"),
+    ]);
+  }
+  assert.equal(received, undefined);
+  await button("Send").click();
+  await page.locator("article .link").waitFor();
+  assert.match(received, /Original budget/);
+  assert.match(received, /Meet at the station/);
+  assert.doesNotMatch(
+    received,
+    /Replacement budget|day=monday|Lunch by the river/,
+  );
+  await page.locator("article .link").click();
+  await page.getByRole("tab", { name: "Directions" }).waitFor();
+  await page.locator(".chosen button[title='Close tab']").click();
+  await trip.waitFor();
+  await button("Close tab").click();
+  await page.locator(".dock").waitFor({ state: "hidden" });
+  await page.keyboard.press("Control+n");
   await openTool("Arena");
   await page
     .getByLabel("Arena task")
@@ -438,7 +591,7 @@ try {
   await button("Stop").click();
   await button("Resume").waitFor();
   console.log(
-    "Desktop model setup, streaming tool approval, persisted edit, undo and shortcuts passed.",
+    "Desktop motion, navigation, native files, live browsing, page sharing, model setup, approvals, edits and shortcuts passed.",
   );
 } finally {
   await app.close();
