@@ -10,6 +10,15 @@ Atlas is proprietary. Keep source access private. A GitHub draft is visible to c
 4. Run **Verify extracted CLI archives** with the native build run ID. This checks launchers, native key storage, a document round trip and a repair with undo. Then run **Collect private desktop packages** using that same ID. Check the draft contains the twelve expected files and SHA256SUMS. Use a new patch number for rebuilt packages so earlier downloads stay distinguishable.
 5. For a public launch, run on clean consumer machines after downloading through a browser. Verify each signature, checksum, install, update, uninstall, first-run setup and saved session. The owner controls publication and licensing. Keep the private repository private when distributing binaries.
 
+## Direct uploads to a private draft
+
+The three build and verification workflows accept an optional numeric `draft_id`. Use it when you want to avoid storing an additional copy in GitHub Actions. Leave it blank to use regular workflow artifacts.
+
+1. Create an unpublished release named **Atlas X.Y.Z** with tag `vX.Y.Z` and the full 40-character source SHA on main as its target. The draft must exist before the build starts.
+2. Supply its ID to **Atlas native builds**. Each runner checks that the name, version and revision match, uploads its three tested files, and compares byte sizes and SHA-256 hashes with GitHub. A file with a different digest stops the job. Partial drafts are incomplete.
+3. Once all four jobs pass, supply the build run ID and the same draft ID to **Collect private desktop packages** and **Verify extracted CLI archives**. The collector downloads all twelve files, verifies each one and adds `SHA256SUMS`. The CLI workflow checks each native download before extracting and running it. The workflows require write access to read private drafts. They use the repository token only for the corresponding release operations, with checkout credential persistence disabled.
+4. Pin the checksum list under `docs/releases/` and run the checks below. Leave publication to the owner.
+
 ## Publisher builds
 
 Configure encrypted GitHub Actions secrets in a protected repository. Never commit identities or print them in logs. Limit the right to change workflows and main to trusted maintainers. Credentials are only passed to the requested signing steps.

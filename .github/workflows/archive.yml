@@ -2,6 +2,10 @@ name: Collect private desktop packages
 on:
   workflow_dispatch:
     inputs:
+      draft_id:
+        type: string
+        description: Optional direct upload draft ID used by the native build
+        required: false
       run_id:
         description: Successful Atlas native builds run on main
         type: string
@@ -20,6 +24,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       BUILD: ${{ inputs.run_id }}
+      DIRECT: ${{ inputs.draft_id }}
     steps:
       - name: Verify the source workflow, branch and revision
         run: |
@@ -31,7 +36,17 @@ jobs:
           version=$(gh api "repos/$GH_REPO/contents/package.json?ref=$sha" --jq .content | base64 --decode | jq -r .version)
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           echo "VERSION=$version" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v7
+        if: inputs.draft_id != ''
+        with:
+          persist-credentials: false
+      - name: Download and verify each directly uploaded private package
+        if: inputs.draft_id != ''
+        env:
+          DRAFT_ID: ${{ inputs.draft_id }}
+        run: node scripts/fetch-draft.mjs
       - uses: actions/download-artifact@v8
+        if: inputs.draft_id == ''
         with:
           run-id: ${{ inputs.run_id }}
           github-token: ${{ github.token }}
@@ -55,6 +70,9 @@ jobs:
           sha256sum Atlas-* > SHA256SUMS
           sha256sum -c SHA256SUMS
           drafts=$(gh api "repos/$GH_REPO/releases?per_page=100" | jq -c --arg title "Atlas $VERSION" '[.[]|select(.name==$title)]')
+          if [[ -n "$DIRECT" ]]; then
+            jq -e --arg id "$DIRECT" 'length==1 and (.[0].id|tostring)==$id' <<<"$drafts"
+          fi
           if [[ $(jq length <<<"$drafts") == 0 ]]; then
             gh release create "v$VERSION" --draft --target "$REVISION" --title "Atlas $VERSION" \
               --notes "Private test build from $GH_REPO@$REVISION. See docs/mac.md and https://github.com/$GH_REPO/actions/runs/$BUILD for signing and verification status." \
