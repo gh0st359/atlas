@@ -1,7 +1,7 @@
 {
   "name": "@gh0st359/atlas",
-  "version": "1.1.0",
-  "description": "Atlas • local-first agent for your workspace",
+  "version": "1.1.1",
+  "description": "Personal AI assistant for desktop and terminal, with local and hosted models",
   "type": "module",
   "bin": {
     "atlas": "bin/atlas.js"
@@ -11,7 +11,9 @@
   },
   "files": [
     "bin",
-    "src"
+    "src",
+    "PRIVACY.md",
+    "SECURITY.md"
   ],
   "repository": "github:gh0st359/atlas",
   "scripts": {
@@ -70,7 +72,7 @@
     "vite": "8.4.2"
   },
   "private": true,
-  "license": "UNLICENSED",
+  "license": "SEE LICENSE IN LICENSE",
   "author": "gh0st359",
   "main": "desktop/main.js",
   "optionalDependencies": {
@@ -78,5 +80,10 @@
   },
   "exports": {
     "./client": "./src/client.js"
+  },
+  "overrides": {
+    "tar@^7": "8.1.9",
+    "semver@7.7.4": "7.8.6",
+    "minimatch@>=9 <11": "11.0.13"
   }
 }

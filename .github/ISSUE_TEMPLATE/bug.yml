@@ -1,0 +1,23 @@
+name: Report a bug
+description: Something in Atlas did not work as expected
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Reports are public. Remove personal details, credentials, prompts, file paths and private data. For sensitive concerns, follow [the security policy](https://github.com/gh0st359/atlas/blob/main/SECURITY.md).
+  - type: input
+    id: build
+    attributes:
+      label: Which version and platform did you use?
+      description: Find the version in Settings or run atlas --version.
+      placeholder: "1.1.1, macOS on Apple Silicon, desktop DMG"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What happened?
+      description: Include the steps, what you expected and what you saw. Use sample data.
+    validations:
+      required: true

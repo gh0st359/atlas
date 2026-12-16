@@ -20,7 +20,7 @@ permissions:
   contents: read
 jobs:
   validate:
-    if: github.ref == 'refs/heads/main' && github.event.repository.private
+    if: github.repository == 'gh0st359/atlas' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - name: Require a successful native build from this repository

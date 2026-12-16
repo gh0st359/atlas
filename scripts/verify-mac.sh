@@ -33,6 +33,6 @@ if [[ "$kind" == developer-id ]]; then
   spctl --assess --type open --context context:primary-signature --verbose=4 "$file"
 else
   codesign -dv "$app" 2>&1 | grep 'Signature=adhoc'
-  echo "Private build. No Apple publisher identity or notarization."
+  echo "Ad-hoc signature. No Apple publisher identity or notarization."
 fi
 ATLAS_EXEC="$binary" node test/desktop.js

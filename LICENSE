@@ -1,10 +1,43 @@
-Atlas
+Atlas Proprietary License
 Copyright (c) 2026 gh0st359. All rights reserved.
 
-Atlas and its original source code, user interfaces, artwork and
-documentation are proprietary and confidential. No permission is granted
-to use, copy, modify, distribute, sublicense or disclose these materials
-without the copyright holder's prior written authorization, except as
-required by applicable law.
+1. Permission to use Atlas
 
-Third-party components remain subject to their respective licenses.
+Subject to these terms, the copyright holder grants you a non-exclusive,
+worldwide, royalty-free, non-transferable license to download, inspect,
+build, install and run Atlas for your personal use or your organization's
+internal use, including internal business use. You may make the copies
+needed for those purposes and for backup. Keep the copyright and license
+notices with those copies.
+
+2. Rights reserved
+
+The Atlas source code, interfaces, original artwork and documentation
+remain proprietary. Public access to the source does not grant permission
+to redistribute, sublicense, sell, modify, publish derivative works of,
+or offer Atlas to others as a hosted service. Those rights require the
+copyright holder's separate written permission. No trademark rights are
+granted. Nothing here limits rights that cannot be restricted by law or
+the rights to view and fork a public repository on GitHub under GitHub's
+terms of service.
+
+3. Your work and third parties
+
+This license does not claim ownership of your inputs or outputs.
+Third-party software, model providers and connected services are governed
+by their respective licenses and terms. Their terms may govern your use
+of content and outputs.
+
+4. Early access and responsibilities
+
+You are responsible for reviewing generated content and actions, keeping
+backups, securing your credentials and paying any provider charges. Atlas
+can make mistakes, change files, run commands and send data to services
+you configure.
+
+5. Disclaimer
+
+To the extent permitted by law, Atlas is supplied "as is", without
+warranties of any kind, including merchantability, fitness for a particular
+purpose and non-infringement. To the extent permitted by law, the copyright
+holder is not liable for damages or losses arising from use of Atlas.

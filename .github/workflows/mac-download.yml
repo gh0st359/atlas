@@ -4,7 +4,7 @@ on:
     inputs:
       version:
         type: string
-        description: Private release version, for example 1.0.0
+        description: Atlas release version, for example 1.1.1
         required: true
       sequoia:
         type: boolean
@@ -18,7 +18,7 @@ permissions:
   contents: read
 jobs:
   download:
-    if: github.ref == 'refs/heads/main' && github.event.repository.private
+    if: github.repository == 'gh0st359/atlas' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
     runs-on: ${{ inputs.sequoia && 'macos-15' || 'macos-latest' }}
     timeout-minutes: 20
     # GitHub requires push access to list private draft releases.
@@ -46,9 +46,9 @@ jobs:
           echo "REVISION=$sha" >> "$GITHUB_ENV"
           for name in "Atlas-$VERSION-mac-arm64.dmg" "Atlas-CLI-$VERSION-darwin-arm64.tar.gz"; do
             asset=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -er --arg version "v$VERSION" --arg sha "$sha" --arg name "$name" '
-              [.[] | select(.tag_name==$version and .target_commitish==$sha and .draft)
+              [.[] | select(.tag_name==$version and .target_commitish==$sha)
               | .assets[] | select(.name==$name and .state=="uploaded")] |
-              if length==1 then .[0].id else error("Missing unique draft asset") end')
+              if length==1 then .[0].id else error("Missing unique release asset") end')
             [[ "$asset" =~ ^[0-9]+$ ]]
             gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$asset" > "$RUNNER_TEMP/$name"
             node scripts/verify-release.mjs --version "$VERSION" --file "$RUNNER_TEMP/$name"

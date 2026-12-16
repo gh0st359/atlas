@@ -1,14 +1,14 @@
-# Private builds and publisher signing
+# Release builds and publisher signing
 
-Atlas is proprietary. Keep source access private. A GitHub draft is visible to collaborators with write access only. These workflows never publish a release or change repository visibility.
+Atlas is proprietary. The public source is available under the [Atlas license](../LICENSE). A GitHub draft is visible to collaborators with write access only. These workflows never publish a release or change repository visibility.
 
 ## Build a version
 
 1. Set the package and lockfile version together with `npm version X.Y.Z --no-git-tag-version`. Check `atlas --version`, Desktop → Settings and the installer version. Push the tested commit to main.
 2. Run **Atlas native builds** on main. The default builds use ad-hoc Mac signing and no Windows publisher certificate. The two signing inputs are separate so the absence of one identity never silently downgrades the other.
 3. Review all four results. Starting in 1.0 the workflow exercises the installed Windows app, the app copied from each Mac DMG and the extracted Linux AppImage. It also tests the portable CLI in a real terminal on Linux and Mac.
-4. Run **Verify extracted CLI archives** with the native build run ID. This checks launchers, native key storage, a document round trip and a repair with undo. Then run **Collect private desktop packages** using that same ID. Check the draft contains the twelve expected files and SHA256SUMS. Use a new patch number for rebuilt packages so earlier downloads stay distinguishable.
-5. For a public launch, run on clean consumer machines after downloading through a browser. Verify each signature, checksum, install, update, uninstall, first-run setup and saved session. The owner controls publication and licensing. Keep the private repository private when distributing binaries.
+4. Run **Verify extracted CLI archives** with the native build run ID. This checks launchers, native key storage, a document round trip and a repair with undo. Then run **Verify desktop and CLI packages** using that same ID. Check the draft contains the twelve expected files and SHA256SUMS. Use a new patch number for rebuilt packages so earlier downloads stay distinguishable.
+5. For a signed general release, run on clean consumer machines after downloading through a browser. Verify each signature, checksum, install, update, uninstall, first-run setup and saved session. The owner controls publication and licensing. For early access use a GitHub prerelease, with any missing publisher signatures disclosed next to the downloads.
 
 ## Direct uploads to a private draft
 
@@ -16,7 +16,7 @@ The three build and verification workflows accept an optional numeric `draft_id`
 
 1. Create an unpublished release named **Atlas X.Y.Z** with tag `vX.Y.Z` and the full 40-character source SHA on main as its target. The draft must exist before the build starts.
 2. Supply its ID to **Atlas native builds**. Each runner checks that the name, version and revision match, uploads its three tested files, and compares byte sizes and SHA-256 hashes with GitHub. A file with a different digest stops the job. Partial drafts are incomplete.
-3. Once all four jobs pass, supply the build run ID and the same draft ID to **Collect private desktop packages** and **Verify extracted CLI archives**. The collector downloads all twelve files, verifies each one and adds `SHA256SUMS`. The CLI workflow checks each native download before extracting and running it. The workflows require write access to read private drafts. They use the repository token only for the corresponding release operations, with checkout credential persistence disabled.
+3. Once all four jobs pass, supply the build run ID and the same draft ID to **Verify desktop and CLI packages** and **Verify extracted CLI archives**. The collector downloads all twelve files, verifies each one and adds `SHA256SUMS`. The CLI workflow checks each native download before extracting and running it. The workflows require write access to read private drafts. They use the repository token only for the corresponding release operations, with checkout credential persistence disabled.
 4. Pin the checksum list under `docs/releases/` and run the checks below. Leave publication to the owner.
 
 ## Publisher builds
@@ -31,7 +31,7 @@ Do not distribute a private testing build as publisher signed. A successful dire
 
 ## Check a private draft
 
-Push the lightweight version tag at the commit that passed the native workflow. For example, Atlas 1.1.0 uses tag `v1.1.0` on `c4a5021`. Keep the draft pointed at the complete build SHA. If GitHub restricts draft creation for a past workflow revision, create a draft named **Atlas X.Y.Z** at that SHA, then run **Collect private desktop packages** again. It checks existing files and refuses to overwrite a conflicting digest.
+Push the lightweight version tag at the commit that passed the native workflow. For example, Atlas 1.1.0 uses tag `v1.1.0` on `c4a5021`. Keep the draft pointed at the complete build SHA. If GitHub restricts draft creation for a past workflow revision, create a draft named **Atlas X.Y.Z** at that SHA, then run **Verify desktop and CLI packages** again. It checks existing files and refuses to overwrite a conflicting digest.
 
 Keep the verified SHA256SUMS under `docs/releases/X.Y.Z-SHA256SUMS`. With GitHub CLI authenticated, run the verifier from the current maintenance checkout. Substitute the appropriate version and native build ID.
 

@@ -23,6 +23,8 @@ try {
     "package.json",
     "package-lock.json",
     "README.md",
+    "PRIVACY.md",
+    "SECURITY.md",
     "LICENSE",
     "docs",
     "examples",

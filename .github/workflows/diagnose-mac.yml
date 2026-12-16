@@ -5,6 +5,7 @@ permissions:
   contents: read
 jobs:
   inspect:
+    if: github.repository == 'gh0st359/atlas' && github.ref == 'refs/heads/main'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7

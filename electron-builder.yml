@@ -16,6 +16,8 @@ files:
 extraResources:
   - THIRD-PARTY-NOTICES.txt
   - LICENSE
+  - PRIVACY.md
+  - SECURITY.md
 asar: true
 npmRebuild: false
 icon: desktop/icon.png

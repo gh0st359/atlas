@@ -1,0 +1,19 @@
+name: Suggest a feature
+description: Tell us what you would like to accomplish
+title: "[Idea] "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like Atlas to help you do?
+      description: Describe the task and where you get stuck. Keep personal data out of your example.
+    validations:
+      required: true
+  - type: dropdown
+    id: client
+    attributes:
+      label: Where would you use it?
+      options:
+        - Desktop
+        - Terminal
+        - Both

@@ -1,0 +1,14 @@
+# Using Atlas safely
+
+Atlas 1.1.1 is an early-access preview. Use a trusted folder with backups. Start with **Chat** and select the files you want to share. Choose an agent mode only when you want Atlas to inspect your workspace or take actions.
+
+- Read the proposed change or command before approving it. Commands, custom providers, language servers and integrations run with your account permissions. Temporary file copies and workspace checks do not isolate a process from the rest of your computer.
+- Review endpoint addresses, tool configurations and project instructions. Treat web pages, downloaded documents and model suggestions as untrusted input. Keep sensitive credentials outside the workspace.
+- Review the [privacy guide](PRIVACY.md) before connecting a provider. If a credential has been exposed, revoke it with the provider and replace it.
+- Download from the [official release page](https://github.com/gh0st359/atlas/releases/tag/v1.1.1) and verify the [checksums](https://github.com/gh0st359/atlas/blob/main/docs/releases/1.1.1-SHA256SUMS). A checksum can detect a damaged download. It does not establish a publisher identity. The Mac app lacks Apple notarization and the Windows packages lack publisher signatures. Keep system protections enabled.
+
+## Reporting a security concern
+
+Please keep sensitive reports private. Use **Security → Report a vulnerability** on GitHub when available. If that option is unavailable, request a private reporting channel from [the maintainer](https://github.com/gh0st359) through a generic issue titled “Private security contact requested”. Omit technical details, affected files and examples from that public request.
+
+In a private report, include the Atlas version, operating system, impact and a minimal example with synthetic data. Never include real credentials or private session histories. For ordinary bugs, use the issue templates. Check the newest preview before reporting an issue seen in an older build.

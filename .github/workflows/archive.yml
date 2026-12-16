@@ -1,4 +1,4 @@
-name: Collect private desktop packages
+name: Verify desktop and CLI packages
 on:
   workflow_dispatch:
     inputs:
@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   archive:
-    if: github.ref == 'refs/heads/main' && github.event.repository.private
+    if: github.repository == 'gh0st359/atlas' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:

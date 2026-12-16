@@ -23,7 +23,7 @@ permissions:
 
 jobs:
   package:
-    if: github.ref == 'refs/heads/main' && github.event.repository.private
+    if: github.repository == 'gh0st359/atlas' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
     permissions:
       contents: write
     strategy:
@@ -53,7 +53,7 @@ jobs:
       - if: runner.os == 'Linux' || (runner.os == 'Windows' && !inputs.windows)
         run: npm run package
       - if: runner.os == 'macOS' && !inputs.apple
-        name: Ad-hoc sign private Mac application and nested code
+        name: Ad-hoc sign preview Mac application and nested code
         run: npm run package -- -c.mac.identity=- -c.mac.hardenedRuntime=false
       - if: runner.os == 'macOS' && inputs.apple
         name: Sign and notarize the app and disk image
@@ -120,6 +120,7 @@ jobs:
         with:
           name: Atlas-${{ matrix.os }}
           if-no-files-found: error
+          retention-days: 3
           compression-level: 0
           path: |
             release/*.AppImage
