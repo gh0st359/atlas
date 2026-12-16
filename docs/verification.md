@@ -1,5 +1,20 @@
 # Verifying Atlas
 
+## Version 1.1.1 · Early access
+
+[Preview release](https://github.com/gh0st359/atlas/releases/tag/v1.1.1) · [Checksums](releases/1.1.1-SHA256SUMS) · [Native builds](https://github.com/gh0st359/atlas/actions/runs/49696778307) · [Verified downloads](https://github.com/gh0st359/atlas/actions/runs/49698298292) · [CLI tests](https://github.com/gh0st359/atlas/actions/runs/49698302378)
+
+The [v1.1.1 tag](https://github.com/gh0st359/atlas/tree/v1.1.1) identifies `66bb7aa3507b44488e65d3002aff3739215c0abd`. This preview uses the same agent and desktop features as 1.1.0 with new licensing, packaging and documentation.
+
+- All four build jobs passed. The desktop tests ran against the apps copied from both Mac disk images, the installed Windows application and the extracted Linux AppImage. They use temporary folders and a local model fixture.
+- The collector downloaded all twelve packages and compared file sizes and SHA-256 digests. The four extracted CLI archives passed their platform checks. Separate archive inspections confirmed that all four desktop archives and all four portable CLI archives include the proprietary license, privacy and security guides, and third-party notices.
+- The tagged revision has 70 tests. A clean checkout with two additional documentation checks passed 72 tests. A global npm installation from the local Git revision passed the first-run and streaming terminal tests.
+- The production dependency audit reported zero findings at release preparation. The full dependency audit reported ten moderate entries tracing to a `glob` advisory in the development packaging tools. Review updates before rebuilding, and build from trusted source in a simple directory path without braces.
+
+A separate [Apple Silicon download check](https://github.com/gh0st359/atlas/actions/runs/49698447643) verified the release DMG and portable CLI against the repository checksums. It tested the app installed from the DMG, the local source installer and the terminal with a temporary macOS Keychain.
+
+The Mac apps carry ad-hoc signatures and lack Apple notarization. Windows packages lack a publisher signature. The automated installation checks do not establish Gatekeeper or SmartScreen acceptance of browser downloads. [Read the preview warnings](releases/1.1.1.md) before installing.
+
 ## Version 1.1.0
 
 [Release notes](releases/1.1.0.md) · [Checksums](releases/1.1.0-SHA256SUMS) · [Native jobs](https://github.com/gh0st359/atlas/actions/runs/49669951041) · [Package verification](https://github.com/gh0st359/atlas/actions/runs/49694171880) · [Portable CLI checks](https://github.com/gh0st359/atlas/actions/runs/49694175629)
