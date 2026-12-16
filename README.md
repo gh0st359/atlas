@@ -2,7 +2,7 @@
 
 **A personal AI assistant for macOS, Windows and Linux.** Work with your files, browse beside a conversation, draft a document or fix a bug. Choose a model on your computer or connect a provider you trust. Desktop and terminal share your sessions.
 
-**[Get Atlas 1.1.1 · Early access](https://github.com/gh0st359/atlas/releases/tag/v1.1.1)** · [Watch the 27-second demo](docs/atlas-desktop.mp4) · [First steps](#your-first-task) · [Model setup](docs/configuration.md)
+**[Get Atlas 1.1.1 · Early access](https://github.com/gh0st359/atlas/releases/tag/v1.1.1)** · [Watch the launch film](docs/launch/move-the-moon-30s.mp4) · [Try the eclipse](docs/launch/README.md) · [First steps](#your-first-task) · [Model setup](docs/configuration.md)
 
 ![A Lisbon itinerary beside a question about the trip budget in Atlas](docs/live-browser.png)
 
@@ -43,6 +43,8 @@ Run `atlas` in a trusted folder. Use `atlas doctor` for an offline setup check. 
 > The model you choose can receive file contents, conversation history and tool output. Approved commands run with your account’s access to files and the network. Review commands before allowing them. [Privacy](PRIVACY.md) · [Safe use and reporting](SECURITY.md)
 
 ## Make Atlas your own
+
+[Watch a 27-second desktop walkthrough](docs/atlas-desktop.mp4) of a trip budget and an itinerary side by side.
 
 | What you want to do | Where to start |
 | --- | --- |
