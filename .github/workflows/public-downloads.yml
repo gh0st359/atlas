@@ -1,0 +1,20 @@
+name: Check public Atlas downloads
+on:
+  public:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  downloads:
+    if: github.repository == 'gh0st359/atlas' && github.ref == 'refs/heads/main' && !github.event.repository.private
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Verify access without a GitHub login
+        shell: bash
+        run: bash scripts/check-public-downloads.sh

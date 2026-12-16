@@ -46,3 +46,9 @@ node scripts/verify-release.mjs --version 1.1.0 --file ~/Downloads/Atlas-1.1.0-m
 ```
 
 The manual **Check the Mac download and local installer** workflow accepts a version like `1.1.0`. It downloads the Apple Silicon disk image and portable CLI directly from the private draft, checks their pinned hashes and tests the source installer, the mounted copy and the CLI separately. The Sequoia input selects macOS 15 for testing on an earlier OS. Enable its publisher input only for a Developer ID build.
+
+## Public download check
+
+[Check public Atlas downloads](../.github/workflows/public-downloads.yml) runs when the repository becomes public. A maintainer can rerun it on main after publishing a new preview. It uses the version in `package.json`, requests the release page and all download URLs without GitHub credentials and checks each file against the manifest committed on main. The release and its checksum file need to be available first. No downloaded executable runs during this check.
+
+On Linux with Bash, Node.js, curl and sha256sum installed, run `bash scripts/check-public-downloads.sh`. This downloads all twelve packages, one at a time. It uses a temporary directory and removes each file after verification.
