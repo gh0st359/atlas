@@ -1,5 +1,20 @@
 # Verifying Atlas
 
+## Version 1.1.0
+
+[Release notes](releases/1.1.0.md) · [Checksums](releases/1.1.0-SHA256SUMS) · [Native jobs](https://github.com/gh0st359/atlas/actions/runs/49669951041) · [Package verification](https://github.com/gh0st359/atlas/actions/runs/49694171880) · [Portable CLI checks](https://github.com/gh0st359/atlas/actions/runs/49694175629)
+
+The [v1.1.0 tag](https://github.com/gh0st359/atlas/tree/v1.1.0) points to `c4a5021567c431ee515f32490fa0edcf3bf98b87`. The four native builds passed. Tests exercised both Mac applications copied from mounted DMGs, the Windows application installed with NSIS and the extracted Linux AppImage. The Linux source suite passed all 70 tests.
+
+- The desktop test checked motion and reduced motion, pinned tools, multi-file selection, drag and drop, and attachment removal. A local travel page exercised navigation, tabs, search, screenshots, text selection and review. The test checked that the page had its own session and no Atlas or Node bridge.
+- A local test provider received the edited excerpt and the selected file snapshot. The test excluded the original query string, discarded text and an on-disk replacement of the selected file. These tests used local examples. Behavior can vary on sites that require special permissions or sign-in flows.
+- In a separate Linux test of the packaged app, sidebar pins and motion preferences survived a reload. Keyboard shortcuts worked inside a page. The site could not obtain notification access. Closing the last tab cleared its local storage. The browser matched the split at 800 × 580, 980 × 700, 1101 × 590 and 1290 × 850.
+- The [desktop recording](atlas-desktop.mp4) uses a sample itinerary served locally and a budget CSV. It ends with a prepared message, before calling a model.
+
+The build uploaded the eight desktop packages and four portable archives directly into an unpublished draft. The collector downloaded each package and checked its size and SHA-256 digest before writing the checksum list. A separate verification matched the downloaded list to the repository copy. All four portable jobs checked the extracted CLI on its native platform. The Mac applications have ad-hoc signatures. The publisher check reports missing notarization. Windows packages lack a publisher signature.
+
+A [macOS 15 Apple Silicon download test](https://github.com/gh0st359/atlas/actions/runs/49694305307) verified the pinned checksums against the private draft downloads, launched the local source install and the copy from the DMG, and exercised the portable CLI with a temporary Keychain. Automated downloads cannot establish the behavior of Gatekeeper with browser quarantine.
+
 ## Version 1.0.0
 
 [Release notes](releases/1.0.0.md) · [Checksums](releases/1.0.0-SHA256SUMS) · [Native jobs](https://github.com/gh0st359/atlas/actions/runs/49211871382) · [Draft assembly](https://github.com/gh0st359/atlas/actions/runs/49326215586) · [Portable acceptance jobs](https://github.com/gh0st359/atlas/actions/runs/49328163839)

@@ -20,6 +20,6 @@ Starting with 1.0, the script builds and verifies a local copy under **Home → 
 
 ## Verification
 
-For Atlas 1.0.0, a [macOS 15 Apple Silicon runner](https://github.com/gh0st359/atlas/actions/runs/49327667202) downloaded the actual DMG and CLI archive from GitHub. It checked both files against the [versioned checksums](releases/1.0.0-SHA256SUMS). Both the app copied out of the DMG and the locally built app passed the desktop tests. The portable CLI passed the Keychain, terminal and streaming tests. This automated download does not reproduce browser quarantine or establish Apple publisher trust.
+For Atlas 1.1.0, a [macOS 15 Apple Silicon runner](https://github.com/gh0st359/atlas/actions/runs/49694305307) downloaded the actual DMG and CLI archive from GitHub. It checked both files against the [versioned checksums](releases/1.1.0-SHA256SUMS). Both the app copied out of the DMG and the locally built app passed the desktop tests. The portable CLI passed the Keychain, terminal and streaming tests. This automated download does not reproduce browser quarantine or establish Apple publisher trust.
 
 Native CI verifies the disk image checksum, mounts read-only, copies Atlas to a path with spaces, unmounts, checks the version, CPU and nested code signatures, then runs the desktop acceptance suite against that copy. The publisher build also requires Gatekeeper and notarization checks.
