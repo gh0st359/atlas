@@ -16,7 +16,7 @@ For an offline first task, open a JS or TS project and run `atlas mission run "T
 
 ![Atlas previewing a compiler-backed rename across two files](rename.png)
 
-The [workflow guide](workflows.md) covers multi-model stages, schedules, recovery, patch verification, branching, and turning a conversation into a skill. Start with [a customizable review workflow](examples/review.json).
+The [workflow guide](workflows.md) covers multi-model stages, schedules, recovery, patch verification, branching, and turning a conversation into a skill. Start with [a customizable review workflow](../examples/review.json).
 
 ## Arena
 

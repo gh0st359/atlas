@@ -1,7 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -95,4 +101,47 @@ test("direct uploads are scoped to an exact draft, source and platform", async (
     ["win32", "x64"],
   ].flatMap((args) => platformFiles(v, ...args));
   assert.deepEqual(all.sort(), names);
+});
+
+test("preview documentation links to the matching desktop and CLI packages", () => {
+  const read = (file) =>
+    readFileSync(new URL("../" + file, import.meta.url), "utf8");
+  const { version } = JSON.parse(read("package.json"));
+  const required = expected(version).filter(
+    (name) => name.includes("-CLI-") || /\.(dmg|exe|AppImage)$/.test(name),
+  );
+  for (const file of ["README.md", "docs/releases/" + version + ".md"]) {
+    const doc = read(file);
+    const downloads = Array.from(
+      doc.matchAll(
+        /\]\(https:\/\/github\.com\/gh0st359\/atlas\/releases\/download\/([^/]+)\/([^)]+)\)/g,
+      ),
+    );
+    for (const [, tag] of downloads) assert.equal(tag, "v" + version, file);
+    assert.deepEqual(downloads.map((m) => m[2]).sort(), required, file);
+    assert.ok(
+      !doc.includes("releases/tag/untagged-"),
+      file + " contains a draft-only link",
+    );
+  }
+});
+test("local links in the first-run guides and privacy notices resolve from their own folders", () => {
+  for (const file of [
+    "README.md",
+    "PRIVACY.md",
+    "SECURITY.md",
+    "docs/commands.md",
+    "docs/build.md",
+    "docs/mac.md",
+    "docs/workflows.md",
+  ]) {
+    const here = new URL("../" + file, import.meta.url);
+    for (const [, target] of readFileSync(here, "utf8").matchAll(
+      /\]\(([^)\n]+)\)/g,
+    )) {
+      const link = new URL(target, here);
+      if (link.protocol === "file:")
+        assert.ok(existsSync(link), file + " links to missing " + target);
+    }
+  }
 });
