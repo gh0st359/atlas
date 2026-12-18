@@ -7,7 +7,7 @@ Atlas 1.2.1 is an early-access preview. Use a trusted folder with backups. Start
 - Use **Default** when working with unfamiliar sites, files or tools. **Full access** authorizes subsequent Agent tools in this desktop chat, including commands outside the workspace and actions in signed-in tabs. Stop with **Esc** before switching back to Default.
 - Check the address, proposed actions and typed values for every browser request. A signed-in site can change your account or submit data. Press **Esc** or **Take over** to stop further actions. Protections for common password, card and other sensitive fields cannot recognize every page or prevent a site from sharing information. Handle sensitive steps yourself.
 - Review the [privacy guide](PRIVACY.md) before connecting a provider. If a credential has been exposed, revoke it with the provider and replace it.
-- Download from the [official release page](https://github.com/gh0st359/atlas/releases/tag/v1.2.1) and verify the [checksums](https://github.com/gh0st359/atlas/blob/main/docs/releases/1.2.1-SHA256SUMS). A checksum can detect a damaged download. It does not establish a publisher identity. The Mac app lacks Apple notarization and the Windows packages lack publisher signatures. Keep system protections enabled.
+- Download from the [official release page](https://github.com/gh0st359/atlas/releases/tag/v1.2.0) and verify the [checksums](https://github.com/gh0st359/atlas/blob/main/docs/releases/1.2.0-SHA256SUMS). A checksum can detect a damaged download. It does not establish a publisher identity. The Mac app lacks Apple notarization and the Windows packages lack publisher signatures. Keep system protections enabled.
 
 ## Reporting a security concern
 

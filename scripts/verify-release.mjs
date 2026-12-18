@@ -41,9 +41,10 @@ export function expected(v) {
 
 export function manifest(v, release) {
   assert.equal(release.tag_name, "v" + v, "Unexpected version");
+  const list = release.assets.find((a) => a.name === "SHA256SUMS");
   assert.deepEqual(
     release.assets.map((a) => a.name).sort(),
-    [...expected(v), "SHA256SUMS"],
+    list ? [...expected(v), "SHA256SUMS"] : expected(v),
     "Missing, duplicate or unexpected files",
   );
   const assets = new Map(release.assets.map((a) => [a.name, a]));
@@ -55,11 +56,24 @@ export function manifest(v, release) {
   const text = expected(v)
     .map((name) => assets.get(name).digest.slice(7) + "  " + name + "\n")
     .join("");
-  assert.equal(
-    assets.get("SHA256SUMS").digest,
-    "sha256:" + digest(text),
-    "Checksum list does not match uploaded assets",
-  );
+  if (list) {
+    assert.equal(
+      list.digest,
+      "sha256:" + digest(text),
+      "Checksum list does not match uploaded assets",
+    );
+  } else {
+    // If release asset uploads are unavailable, require the complete,
+    // byte-for-byte checksum list at the end of the release notes.
+    const body = (release.body || "").replaceAll("\r\n", "\n").trimEnd();
+    const parts = body.split("\n## SHA256SUMS\n\n");
+    assert.equal(parts.length, 2, "Missing or duplicate inline checksum list");
+    assert.equal(
+      parts[1],
+      "~~~text\n" + text + "~~~",
+      "Inline checksums do not match uploaded assets",
+    );
+  }
   return text;
 }
 

@@ -6,11 +6,11 @@ Use the **arm64** build for Apple Silicon (M-series chips), and **x64** for Inte
 
 Check the DMG against the release's SHA256SUMS using `shasum -a 256 Atlas-*-mac-*.dmg` in the download folder. Open the disk image, drag Atlas to Applications, then launch the installed copy. If the checksum differs, delete the download. If the Mac reports damage, stop there. Do not disable Gatekeeper or remove quarantine flags.
 
-**Atlas 1.2.1 uses an ad-hoc signature.** Apple has not notarized this preview. Gatekeeper can block the download. The local build below is available if you have reviewed the source and trust it.
+**Atlas 1.2.0 uses an ad-hoc signature.** Apple has not notarized this preview. Gatekeeper can block the download. The local build below is available if you have reviewed the source and trust it.
 
 ## Build from the tagged source
 
-With Git access to the repository, npm and Node.js 24, you can build the same version locally. This command creates a new folder named atlas-1.2.1 in your current directory. It runs the installer only if the clone succeeds.
+With Git access to the repository, npm and Node.js 24, you can build Atlas 1.2.1 locally, including the new permissions menu and Keychain changes. This command creates a new folder named atlas-1.2.1 in your current directory. It runs the installer only if the clone succeeds.
 
 ```sh
 git clone --depth 1 --branch v1.2.1 https://github.com/gh0st359/atlas.git atlas-1.2.1 && bash atlas-1.2.1/scripts/install-mac.sh

@@ -2,7 +2,7 @@
 # Exercise the same unauthenticated download URLs used by the README.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-version=$(node -p 'require("./package.json").version')
+version=$(cat docs/releases/current)
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
 repo=https://github.com/gh0st359/atlas
 base="$repo/releases/download/v$version"
@@ -17,8 +17,20 @@ fetch() {
     --retry 4 --retry-all-errors --retry-delay 5 --output "$2" "$1"
 }
 fetch "$repo/releases/tag/v$version" "$tmp/preview.html"
-fetch "$base/SHA256SUMS" "$tmp/SHA256SUMS"
-cmp "$sums" "$tmp/SHA256SUMS"
+fetch "https://api.github.com/repos/gh0st359/atlas/releases/tags/v$version" "$tmp/release.json"
+node --input-type=module - "$version" "$tmp/release.json" "$sums" <<'JS'
+import { readFileSync } from "node:fs";
+import { strictEqual } from "node:assert";
+import { manifest } from "./scripts/verify-release.mjs";
+const [version,metadata,sums]=process.argv.slice(2);
+const release=JSON.parse(readFileSync(metadata,"utf8"));
+strictEqual(release.draft,false);
+strictEqual(manifest(version,release),readFileSync(sums,"utf8"));
+JS
+if node -e 'process.exit(require(process.argv[1]).assets.some(a=>a.name==="SHA256SUMS")?0:1)' "$tmp/release.json"; then
+  fetch "$base/SHA256SUMS" "$tmp/SHA256SUMS"
+  cmp "$sums" "$tmp/SHA256SUMS"
+fi
 node --input-type=module - "$version" "$sums" <<'JS'
 import { readFileSync } from "node:fs";
 import { deepStrictEqual, match } from "node:assert/strict";

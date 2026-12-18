@@ -38,6 +38,24 @@ test("release metadata must match each versioned asset and the entire checksum l
   assert.equal(manifest(v, release), sums);
   assert.throws(() => manifest("1.0.1", release));
   assert.throws(() => manifest(v, { ...release, assets: assets.slice(1) }));
+  const inline = {
+    ...release,
+    assets: assets.slice(0, -1),
+    body: "Release\n\n## SHA256SUMS\n\n~~~text\n" + sums + "~~~",
+  };
+  assert.equal(manifest(v, inline), sums);
+  assert.throws(() =>
+    manifest(v, {
+      ...inline,
+      body: inline.body.replace(sha(names[0]), sha("wrong")),
+    }),
+  );
+  assert.throws(() =>
+    manifest(v, { ...inline, body: inline.body + inline.body }),
+  );
+  assert.throws(() =>
+    manifest(v, { ...inline, assets: inline.assets.slice(1) }),
+  );
   assets[1].digest = "sha256:" + sha("corrupt");
   assert.throws(() => manifest(v, release), /Checksum list/);
 });
@@ -106,7 +124,15 @@ test("direct uploads are scoped to an exact draft, source and platform", async (
 test("preview documentation links to the matching desktop and CLI packages", () => {
   const read = (file) =>
     readFileSync(new URL("../" + file, import.meta.url), "utf8");
-  const { version } = JSON.parse(read("package.json"));
+  const version = read("docs/releases/current").trim();
+  const rows = read("docs/releases/" + version + "-SHA256SUMS")
+    .trimEnd()
+    .split("\n");
+  assert.deepEqual(
+    rows.map((row) => row.slice(66)),
+    expected(version),
+  );
+  assert.ok(rows.every((row) => /^[0-9a-f]{64}  /.test(row)));
   const required = expected(version).filter(
     (name) => name.includes("-CLI-") || /\.(dmg|exe|AppImage)$/.test(name),
   );

@@ -1,5 +1,23 @@
 # Verifying Atlas
 
+## Version 1.2.1 · Source preview
+
+[Source tag](https://github.com/gh0st359/atlas/tree/v1.2.1) · [Local install](mac.md#build-from-the-tagged-source) · [Changes](releases/1.2.1.md)
+
+All 78 tests passed on Linux at `39924625af80d19d7e0ac02c21b87f7674dd0e39`. The terminal and Electron suites passed with a loopback tool-calling provider. Tests covered an Agent turn that wrote a file, ran an echo command and checked the browser without approval prompts. Switching to Default, changing modes and starting a new conversation restored the expected permissions. A temporary key was used for a request, removed and checked against the on-disk configuration. A simulated Keychain verified repeated lookups, invalidation, replacement, endpoint separation and disconnection.
+
+The [native jobs](https://github.com/gh0st359/atlas/actions/runs/50387068767) did not start. Mac prompt frequency and the Windows and Mac applications still need native verification for this revision. The packaged release below uses the earlier browser build.
+
+## Version 1.2.0 · Early access
+
+[Preview release](https://github.com/gh0st359/atlas/releases/tag/v1.2.0) · [Checksums](releases/1.2.0-SHA256SUMS) · [Native builds](https://github.com/gh0st359/atlas/actions/runs/50385637069)
+
+All four native jobs passed for `9274ddcc986aa217f601d78a9b721891ecdc6949`. The runners exercised installed copies from both Mac disk images, the Windows installer and the extracted Linux AppImage. They also tested the unpacked terminal on Mac and Linux. The browser suite uses a local provider and a sample site. It checked live input, tab reuse, denial, interruption, sensitive fields, screenshot sharing and site changes.
+
+All twelve packages were downloaded and checked against the sizes and SHA-256 digests reported by GitHub. The eight ZIP and tar archives also passed checks for the license, privacy and security documents and third-party notices. The full checksum list is in the release notes and the repository. The separate post-build archive workflow was unavailable. The additional Mac download test and second round of native CLI checks were not run for 1.2.0.
+
+The Mac apps use ad-hoc signatures and lack notarization. Windows packages lack publisher signatures. These preview checks cannot establish that Gatekeeper or SmartScreen will accept a browser download.
+
 ## Version 1.1.1 · Early access
 
 [Preview release](https://github.com/gh0st359/atlas/releases/tag/v1.1.1) · [Checksums](releases/1.1.1-SHA256SUMS) · [Native builds](https://github.com/gh0st359/atlas/actions/runs/49696778307) · [Verified downloads](https://github.com/gh0st359/atlas/actions/runs/49698298292) · [CLI tests](https://github.com/gh0st359/atlas/actions/runs/49698302378)

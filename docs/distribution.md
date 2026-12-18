@@ -7,7 +7,7 @@ Atlas is proprietary. The public source is available under the [Atlas license](.
 1. Set the package and lockfile version together with `npm version X.Y.Z --no-git-tag-version`. Check `atlas --version`, Desktop → Settings and the installer version. Push the tested commit to main.
 2. Run **Atlas native builds** on main. The default builds use ad-hoc Mac signing and no Windows publisher certificate. The two signing inputs are separate so the absence of one identity never silently downgrades the other.
 3. Review all four results. Starting in 1.0 the workflow exercises the installed Windows app, the app copied from each Mac DMG and the extracted Linux AppImage. It also tests the portable CLI in a real terminal on Linux and Mac.
-4. Run **Verify extracted CLI archives** with the native build run ID. This checks launchers, native key storage, a document round trip and a repair with undo. Then run **Verify desktop and CLI packages** using that same ID. Check the draft contains the twelve expected files and SHA256SUMS. Use a new patch number for rebuilt packages so earlier downloads stay distinguishable.
+4. Run **Verify extracted CLI archives** with the native build run ID. This checks launchers, native key storage, a document round trip and a repair with undo. Then run **Verify desktop and CLI packages** using that same ID. Check the draft contains the twelve expected files and SHA256SUMS. If an attachment cannot be uploaded, download and verify all twelve files and include the complete checksum list in the release body as in [1.2.0](releases/1.2.0.md#sha256sums). The verifier requires an exact match either way. Use a new patch number for rebuilt packages so earlier downloads stay distinguishable.
 5. For a signed general release, run on clean consumer machines after downloading through a browser. Verify each signature, checksum, install, update, uninstall, first-run setup and saved session. The owner controls publication and licensing. For early access use a GitHub prerelease, with any missing publisher signatures disclosed next to the downloads.
 
 ## Direct uploads to a private draft
@@ -39,7 +39,7 @@ Keep the verified SHA256SUMS under `docs/releases/X.Y.Z-SHA256SUMS`. With GitHub
 node scripts/verify-release.mjs --version 1.1.1 --build 49696778307
 ```
 
-This checks the target revision, Git tag, four successful native jobs, all twelve expected package names and hashes, and the hash of SHA256SUMS. Add `--publisher` to require the Apple notarization and Windows signing jobs as well. The 1.1.1 preview fails the publisher check. A downloaded file can be checked offline against the repository copy of the manifest.
+This checks the target revision, Git tag, four successful native jobs, all twelve expected package names and hashes, and either the hash of SHA256SUMS or the exact inline manifest. Add `--publisher` to require the Apple notarization and Windows signing jobs as well. The 1.1.1 preview fails the publisher check. A downloaded file can be checked offline against the repository copy of the manifest.
 
 ```sh
 node scripts/verify-release.mjs --version 1.1.1 --file ~/Downloads/Atlas-1.1.1-mac-arm64.dmg
@@ -49,6 +49,6 @@ The manual **Check the Mac download and local installer** workflow accepts a ver
 
 ## Public download check
 
-[Check public Atlas downloads](../.github/workflows/public-downloads.yml) runs when the repository becomes public. A maintainer can rerun it on main after publishing a new preview. It uses the version in `package.json`, requests the release page and all download URLs without GitHub credentials and checks each file against the manifest committed on main. The release and its checksum file need to be available first. No downloaded executable runs during this check.
+[Check public Atlas downloads](../.github/workflows/public-downloads.yml) runs when the repository becomes public. A maintainer can rerun it on main after publishing a new preview. It uses the packaged version in `docs/releases/current`, requests the release page and all download URLs without GitHub credentials and checks each file against the manifest committed on main. Update the version file and README download links together when the release and its checksums are available. No downloaded executable runs during this check.
 
 On Linux with Bash, Node.js, curl and sha256sum installed, run `bash scripts/check-public-downloads.sh`. This downloads all twelve packages, one at a time. It uses a temporary directory and removes each file after verification.
