@@ -1,6 +1,12 @@
 # Release builds and publisher signing
 
-Atlas is proprietary. The public source is available under the [Atlas license](../LICENSE). A GitHub draft is visible to collaborators with write access only. These workflows never publish a release or change repository visibility.
+Atlas is proprietary. The public source is available under the [Atlas license](../LICENSE). A GitHub draft is visible to collaborators with write access only. The build and verification workflows leave publication to the owner. No workflow changes repository visibility.
+
+## Launch the 1.2.1 preview
+
+The [1.2.1 release workflow](../.github/workflows/launch-1.2.1.yml) is a one-time exception for this preview. Making the repository public triggers it. An owner can also run it from Actions on public main. It checks the repository, source tag, existing draft and original native build before resuming the failed jobs. GitHub permits reruns for 30 days after a workflow's initial run.
+
+The workflow verifies the twelve packages, exercises the extracted CLI archives, pins the checksums and tests installation on Apple Silicon. Once those checks pass, it publishes the pinned draft as an early-access prerelease with signing warnings, updates the download links on main and checks them without credentials. If a check fails before publication, review the failed job in Actions. The launcher refuses to replace a conflicting package or publish another revision. It requires permission to run workflows and push the checksums and documentation to main.
 
 ## Build a version
 
