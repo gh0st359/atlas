@@ -12,6 +12,7 @@ Atlas stores your work on the computer running Atlas. Which data leaves it depen
 
 - Your selected model provider receives the conversation context needed for each request. Depending on the mode and tools, this can include attachments, images, instructions, file excerpts, memories and tool results. A provider can retain information under its own terms. Switching providers mid-session can send earlier context to a new provider.
 - Websites receive browser requests. Search terms entered in the browser go to DuckDuckGo. The built-in browser lets you review an excerpt before adding it to chat. An approved browser tool or integration can return information directly to the model.
+- In Agent and Edit, approving live browser use sends page text, control labels and link paths to your model. The approval indicates when a screenshot is requested. These results, entered text and actions can remain in the conversation. Sites may receive text as it is typed, even before you submit a form. Tabs share cookies during the session. Use **Add to chat** in Chat mode for a hand-picked excerpt.
 - Local models require a separately configured endpoint. Check its address, model routing, optional embedding provider and integrations before handling sensitive data. A local model alone does not prevent network access by tools or commands.
 
 ## Manage your data

@@ -30,6 +30,21 @@ The browser keeps up to ten tabs in a temporary profile. Hiding it preserves tab
 
 Use **Tools → Visual workspace** for repeatable checks, window captures and screenshot comparison. It uses a separate browser profile and has its own installation requirements.
 
+## Let Atlas use the browser
+
+In the desktop app, select **Agent** and a model that supports tools. Try “Open example.org and tell me where the More information link leads. Stay on the page.” Atlas can also search the web or use a page you already have open.
+
+1. For an existing page, select **Use tab** in the browser footer. This starts a prompt and switches Chat or Plan to Agent. Agent can also use workspace tools. Finish the request, for example “fill in the trip name and choose Sunset. Stop before saving.”
+2. Check the site address, actions, text to enter and what will be shared. **Allow once** authorizes just that request, including in Edit mode. A read also needs approval. **Deny** skips the request.
+3. Follow the blue pointer, highlighted target and live step count. Atlas can hover, click, replace or append text, choose an option, press common keys, scroll or check for a result. It can do up to 20 steps in one approval. Long text arrives in groups. Reduced motion skips pointer travel and inserts the text together.
+4. Choose **Take over** or press **Esc** to stop the task. Switching away from the active tab or closing it also interrupts control. The page stays available after Take over. You can finish by hand or send a new request. Actions already sent to a site can take effect immediately.
+
+[Watch Atlas fill and save an itinerary](live-actions.mp4). The recording uses a local sample page and a scripted model response in the desktop app.
+
+The agent works in the same temporary browser profile as your open tabs. This may include a signed-in session. Page text, control labels, link paths and any requested screenshot go to your model and can remain in the conversation. **Add to chat** gives you a chance to edit the excerpt first. Avoid secrets, private pages and payment flows. Handle sign-in yourself.
+
+Approval covers the main page on one origin. A link to a different origin needs a new request. Pages can still contact other services and submit data. Atlas targets visible controls in the main document. Embedded frames, unusual widgets, popups or sign-in redirects may require your help. A missing or ambiguous control can stop a sequence. Check the page before retrying any submission.
+
 ## Let Atlas assemble a team
 
 In **Missions**, try **Decision brief** to compare proposals or **Build a team** to adapt the workflow to your goal. The coordinator designs two to four read-only research roles. Specialists use the Draft model, then a writer prepares the draft, a reviewer checks the claims, and a final editor revises it. Click any stage on the live diagram to inspect its work.
@@ -185,7 +200,7 @@ In **Visual workspace**, type a URL. Choose a viewport, add optional steps, then
 
 Install a current Chrome, Chromium or Edge, or set `ATLAS_BROWSER` to a sandbox-capable Chromium executable. In a terminal, run `atlas browse https://example.org --device phone`. Add `--compare ID` for a stored baseline. Use `atlas browse list` and `atlas browse forget ID`. For a trusted test page with a field labelled Name and a Preview button, supply `--flow examples/browser.json` using [this example](../examples/browser.json). Target visible text, field labels for fill, or a CSS selector prefixed with `css:`. Steps support click, fill, press, scroll and expect. Command execution is immediate when you run a flow.
 
-Atlas creates a new browser profile per run, blocks service workers and WebSockets, and filters browser requests to the selected origin. External fonts, embedded media, third-party APIs and some sites may fail. This is a browser testing tool, not network isolation. Clicks and fills can change real accounts and submit data. Avoid secrets. URLs, visible page text, diagnostics, action targets and PNG screenshots can contain private information. They stay under `~/.atlas/captures` until removed. In chat, a browser action asks for approval even in Edit mode. Page text goes to the selected model. The approval shows if a screenshot will be included as well. Deleting a capture leaves earlier conversation records intact.
+The separate Visual workspace and CLI testing tool creates a new browser profile per run, blocks service workers and WebSockets, and filters browser requests to the selected origin. External fonts, embedded media, third-party APIs and some sites may fail. This is a browser testing tool, not network isolation. Clicks and fills can change real accounts and submit data. Avoid secrets. URLs, visible page text, diagnostics, action targets and PNG screenshots can contain private information. They stay under `~/.atlas/captures` until removed. In chat, a browser action asks for approval even in Edit mode. Page text goes to the selected model. The approval shows if a screenshot will be included as well. Deleting a capture leaves earlier conversation records intact.
 
 ## Work on a document
 
