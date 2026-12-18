@@ -14,7 +14,8 @@ const home = path.join(dir, "state"),
   root = path.join(fs.realpathSync(dir), "Travel");
 fs.mkdirSync(home);
 fs.mkdirSync(root);
-let gotImage = false,
+let auth,
+  gotImage = false,
   pending = [],
   requests = 0,
   results = [],
@@ -48,6 +49,7 @@ const server = http.createServer(async (req, res) => {
   }
   let body = "";
   for await (const c of req) body += c;
+  auth = req.headers.authorization;
   const payload = JSON.parse(body);
   browserTool = payload.tools?.find((t) => t.function?.name === "browser");
   const latest = payload.messages.at(-1);
@@ -70,7 +72,10 @@ const server = http.createServer(async (req, res) => {
           {
             id: "visit-" + (results.length + 1),
             index: 0,
-            function: { name: "browser", arguments: JSON.stringify(args) },
+            function: {
+              name: args.tool || "browser",
+              arguments: JSON.stringify(args.data || args),
+            },
           },
         ],
       }
@@ -259,6 +264,99 @@ try {
   await remote("history.pushState(null,'','/changed')");
   assert.match(await allow(), /approved tab changed/);
   console.log("Live browser desktop checks passed.");
+  assert.equal(await page.getByTitle("Edit in Workbench").count(), 0);
+  await page
+    .locator("article .responseTools")
+    .first()
+    .getByTitle("Copy response")
+    .waitFor();
+  const permissions = button("Permissions · Default");
+  const elevated = button("Permissions · Full access");
+  const enable = async () => {
+    await permissions.click();
+    await page
+      .locator(".permissions button")
+      .filter({ hasText: "Full access" })
+      .click();
+    await button("Enable for this chat").click();
+    await elevated.waitFor();
+  };
+  await button("Agent").click();
+  assert.equal(
+    await page
+      .locator(".modes")
+      .evaluate((el) => el.scrollWidth <= el.clientWidth),
+    true,
+  );
+  await page.locator(".modes button").filter({ hasText: "Chat" }).click();
+  assert.equal(await page.locator(".access").count(), 0);
+  await button("Chat").click();
+  await page.locator(".modes button").filter({ hasText: "Agent" }).click();
+  await enable();
+  pending = [
+    { tool: "write", data: { path: "permission.txt", content: "trusted" } },
+    { tool: "shell", data: { command: "echo permission-check" } },
+    { steps: [{ action: "expect", target: "Waterfront" }] },
+  ];
+  await page
+    .getByLabel("Task", { exact: true })
+    .fill("Write a test file, run echo and check this page");
+  await button("Send").click();
+  assert.match(await finish(), /Waterfront/);
+  assert.equal(
+    fs.readFileSync(path.join(root, "permission.txt"), "utf8"),
+    "trusted",
+  );
+  assert.match(results.at(-2), /Exit 0[\s\S]*permission-check/);
+  await elevated.click();
+  await page
+    .locator(".permissions button")
+    .filter({ hasText: "Default" })
+    .click();
+  await request({});
+  await button("Deny").click();
+  await finish();
+  await enable();
+  await button("Agent").click();
+  await page.locator(".modes button").filter({ hasText: "Plan" }).click();
+  assert.equal(await page.locator(".access").count(), 0);
+  await button("Plan").click();
+  await page.locator(".modes button").filter({ hasText: "Agent" }).click();
+  await permissions.waitFor();
+  await enable();
+  await page.keyboard.press(
+    process.platform === "darwin" ? "Meta+n" : "Control+n",
+  );
+  await permissions.waitFor();
+  console.log(
+    "Response controls, Agent-only permissions, full access and reset passed.",
+  );
+  await page.locator(".controls .model").click();
+  await page
+    .getByLabel("API key", { exact: true })
+    .fill("synthetic-window-key");
+  await page
+    .getByLabel("Key storage")
+    .selectOption({ label: "This session only" });
+  await button("Use model").click();
+  await request({});
+  await button("Deny").click();
+  await finish();
+  assert.equal(auth, "Bearer synthetic-window-key");
+  assert.ok(
+    !fs
+      .readFileSync(path.join(home, "config.json"), "utf8")
+      .includes("synthetic-window-key"),
+  );
+  await page.locator(".controls .model").click();
+  await button("Forget temporary key").click();
+  await button("Forget temporary key").waitFor({ state: "hidden" });
+  await button("Use model").click();
+  await request({});
+  await button("Deny").click();
+  await finish();
+  assert.equal(auth, undefined);
+  console.log("Temporary key added, used and removed without saving.");
 } catch (e) {
   console.error(
     "last response",

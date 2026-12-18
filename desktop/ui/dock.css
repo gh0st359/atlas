@@ -269,8 +269,8 @@
   .controls .model {
     flex-shrink: 3;
   }
-  .controls .modes {
-    left: -25px;
+  .controls .access .trigger > svg:first-child {
+    display: block;
   }
 }
 
@@ -402,4 +402,22 @@
   color: var(--muted);
   margin: 10px 0 0;
   line-height: 1.5;
+}
+
+@container (width<610px) {
+  .controls .access .trigger:not(.elevated) span,
+  .controls button[title="Automatic model routing"] span {
+    display: none;
+  }
+  .controls .model {
+    min-width: 0;
+  }
+}
+@container (width<465px) {
+  .controls .access .trigger.elevated span {
+    display: none;
+  }
+  .controls .trigger.elevated {
+    box-shadow: inset 0 0 0 1px currentColor;
+  }
 }

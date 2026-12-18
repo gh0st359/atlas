@@ -379,6 +379,7 @@ input::placeholder {
   color: var(--sub);
 }
 .controls {
+  position: relative;
   gap: 4px;
 }
 .controls button {
@@ -420,6 +421,8 @@ input::placeholder {
   filter: brightness(1.1);
 }
 .model {
+  min-width: 0;
+  flex-shrink: 3;
   max-width: 52%;
 }
 .starters {
@@ -465,9 +468,39 @@ input::placeholder {
   right: 0;
   width: 190px;
 }
-.popup.modes {
-  left: -35px;
-  width: 288px;
+.controls .anchor {
+  position: static;
+  flex: none;
+}
+.controls .popup {
+  left: 0;
+  width: min(320px, 100%);
+  max-height: min(340px, 54vh);
+  overflow: auto;
+}
+.controls .trigger.elevated {
+  color: var(--alert);
+  background: color-mix(in srgb, var(--alert) 9%, transparent);
+}
+.trust {
+  gap: 9px;
+  padding: 15px;
+}
+.trust .row {
+  justify-content: flex-end;
+  gap: 6px;
+}
+.trust .row button {
+  min-height: 32px;
+  padding-inline: 10px;
+}
+.controls .modes button {
+  flex: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.modes button > div {
+  min-width: 0;
 }
 .modes button {
   text-align: left;
@@ -476,6 +509,7 @@ input::placeholder {
 }
 .modes small {
   display: block;
+  margin-top: 2px;
   font-weight: 400;
 }
 .modes svg:last-child {
@@ -668,8 +702,20 @@ th {
   font-weight: 400;
   font-size: 11px;
 }
-.by button {
-  margin-left: auto;
+.responseTools {
+  display: flex;
+  align-items: center;
+  margin: -6px 0 0 -6px;
+}
+.responseTools .icon {
+  padding: 6px;
+}
+.responseTools svg {
+  width: 15px;
+  height: 15px;
+}
+article:has(> .responseTools) > :nth-last-child(2) {
+  margin-bottom: 10px;
 }
 .partial {
   white-space: pre-wrap;

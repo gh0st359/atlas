@@ -40,6 +40,7 @@ import {
   ScanLine,
   Route,
   ShieldCheck,
+  ShieldAlert,
   ClipboardList,
   Zap,
   Layers,
@@ -60,7 +61,7 @@ import "./style.css";
 
 const Workbench = React.lazy(() => import("./workbench"));
 const modes = {
-  agent: ["Agent", Box, "Ask before changes and commands"],
+  agent: ["Agent", Box, "Work with files, tools and the web"],
   chat: ["Chat", MessageSquare, "Use this conversation and attachments only"],
   plan: ["Plan", ClipboardList, "Read files and propose a plan"],
   edit: ["Edit", Zap, "Apply file edits automatically"],
@@ -87,9 +88,9 @@ function CopyText({ text }) {
   const [copied, set] = useState(false);
   return (
     <Btn
-      title="Copy"
-      onClick={() => {
-        navigator.clipboard.writeText(text);
+      title={copied ? "Copied" : "Copy response"}
+      onClick={async () => {
+        await navigator.clipboard.writeText(text);
         set(true);
         setTimeout(() => set(false), 1500);
       }}
@@ -105,16 +106,7 @@ function linkDomain(href) {
     return "";
   }
 }
-function Thread({
-  browse,
-  editDraft,
-  messages,
-  draft,
-  status,
-  output,
-  tool,
-  busy,
-}) {
+function Thread({ browse, messages, draft, status, output, tool, busy }) {
   const ref = useRef(),
     pin = useRef(true);
   useEffect(() => {
@@ -184,14 +176,6 @@ function Thread({
               <div className="by">
                 <Logo size={19} />
                 Atlas <small>{m.model}</small>
-                <CopyText text={m.text} />
-                <Btn
-                  title="Edit in Workbench"
-                  disabled={busy}
-                  onClick={() => editDraft(m.text)}
-                >
-                  <PanelsTopLeft />
-                </Btn>
               </div>
               <Markdown
                 remarkPlugins={[gfm]}
@@ -217,6 +201,9 @@ function Thread({
               >
                 {m.text}
               </Markdown>
+              <div className="responseTools">
+                <CopyText text={m.text} />
+              </div>
             </article>
           );
         })}
@@ -288,10 +275,16 @@ function App() {
   const [still, reduce] = useState(
     () => localStorage.getItem("still") === "yes",
   );
+  const [access, grant] = useState(null);
   const [d, set] = useState(),
     [prompt, type] = useState(""),
     [files, attach] = useState([]),
     [mode, change] = useState("agent");
+  // Full access belongs to this open Agent conversation only. It never
+  // travels in the saved chat, settings, model context or background jobs.
+  useEffect(() => {
+    grant(null);
+  }, [d?.session?.id, d?.root, mode]);
   const [panel, show] = useState(""),
     [menu, pop] = useState(""),
     [sidebar, toggle] = useState(true),
@@ -562,6 +555,7 @@ function App() {
   const messages = [...(s?.messages || []), ...stream];
   const empty = !messages.length;
   const [label, Mode] = modes[mode];
+  const full = mode === "agent" && !!s && access === s.id;
   async function submit() {
     if (reading) return;
     if (busy) {
@@ -592,6 +586,7 @@ function App() {
     activeTurn.current = crypto.randomUUID();
     const result = await act("send", {
       turnId: activeTurn.current,
+      fullAccessFor: full ? s.id : null,
       prompt: task,
       still: still || matchMedia("(prefers-reduced-motion: reduce)").matches,
       screen,
@@ -1020,7 +1015,6 @@ function App() {
             ) : (
               <Thread
                 browse={browse}
-                editDraft={(v) => navigate("bench", v)}
                 {...{ messages, draft, status, tool, busy, output }}
               />
             )}
@@ -1168,6 +1162,7 @@ function App() {
                       <button
                         className="trigger"
                         disabled={busy}
+                        aria-expanded={menu === "mode"}
                         onClick={() => menuToggle("mode")}
                       >
                         <Mode />
@@ -1197,16 +1192,108 @@ function App() {
                         </div>
                       )}
                     </div>
+                    {mode === "agent" && (
+                      <div className="anchor access">
+                        <button
+                          className={"trigger" + (full ? " elevated" : "")}
+                          disabled={busy || !s}
+                          title={
+                            full
+                              ? "Full access for this chat"
+                              : "Review actions before they run"
+                          }
+                          aria-label={
+                            "Permissions · " +
+                            (full ? "Full access" : "Default")
+                          }
+                          aria-expanded={menu === "access" || menu === "trust"}
+                          onClick={() =>
+                            menu === "trust" ? pop("") : menuToggle("access")
+                          }
+                        >
+                          {full ? <ShieldAlert /> : <ShieldCheck />}
+                          <span>{full ? "Full access" : "Default"}</span>
+                          <ChevronDown size={13} />
+                        </button>
+                        {menu === "access" && (
+                          <div
+                            className="popup modes permissions"
+                            aria-label="Agent permissions"
+                          >
+                            <button
+                              onClick={() => {
+                                grant(null);
+                                pop("");
+                                focus();
+                              }}
+                            >
+                              <ShieldCheck />
+                              <div>
+                                Default
+                                <small>
+                                  Review changes, commands and browser actions
+                                  before they run.
+                                </small>
+                              </div>
+                              {!full && <Check />}
+                            </button>
+                            <button onClick={() => pop(full ? "" : "trust")}>
+                              <ShieldAlert />
+                              <div>
+                                Full access
+                                <small>
+                                  Run tools without approval in this chat.
+                                </small>
+                              </div>
+                              {full && <Check />}
+                            </button>
+                          </div>
+                        )}
+                        {menu === "trust" && (
+                          <div
+                            className="popup permissions trust"
+                            role="dialog"
+                            aria-label="Enable full access"
+                          >
+                            <b>Enable full access for this chat?</b>
+                            <small>
+                              Atlas can run commands with your account
+                              permissions, edit files, use signed-in browser
+                              tabs, share page content and call connected tools
+                              without asking. Only use this in a trusted
+                              workspace.
+                            </small>
+                            <small>
+                              Resets when you leave Agent mode or switch chats.
+                            </small>
+                            <div className="row">
+                              <button onClick={() => pop("")}>Cancel</button>
+                              <button
+                                className="primary"
+                                onClick={() => {
+                                  grant(s.id);
+                                  pop("");
+                                  focus();
+                                }}
+                              >
+                                Enable for this chat
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
                     <div className="spacer" />
                     {d.routing?.quick && (
                       <button
                         title="Automatic model routing"
+                        aria-label="Auto"
                         disabled={busy}
                         className={auto ? "selected" : ""}
                         onClick={() => useAuto(!auto)}
                       >
                         <Brain />
-                        Auto
+                        <span>Auto</span>
                       </button>
                     )}
                     <button

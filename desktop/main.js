@@ -16,6 +16,7 @@ import {
   BrowserWindow,
   desktopCapturer,
   ipcMain,
+  powerMonitor,
   dialog,
   Menu,
 } from "electron";
@@ -38,7 +39,18 @@ import {
   exclusive,
   configPath,
 } from "../src/store.js";
-import { catalog, connect, disconnect, discover } from "../src/models.js";
+import {
+  clearCredentials,
+  lockKeychain,
+  reuseKeychain,
+} from "../src/credentials.js";
+import {
+  catalog,
+  connect,
+  disconnect,
+  discover,
+  removeTemporary,
+} from "../src/models.js";
 import { visible, run, totals, transcript } from "../src/agent.js";
 import { timeline, branch, previewRestore, recall } from "../src/timeline.js";
 import { undo, walk } from "../src/files.js";
@@ -380,6 +392,9 @@ async function action(_, op, data) {
     case "connect":
       connect(data);
       break;
+    case "remove-temporary":
+      removeTemporary(data);
+      break;
     case "disconnect":
       disconnect(data);
       break;
@@ -456,6 +471,10 @@ async function action(_, op, data) {
     }
     case "send": {
       if (!session) throw Error("Choose a workspace first.");
+      const fullAccess =
+        data.mode === "agent" &&
+        !!session.id &&
+        data.fullAccessFor === session.id;
       active = new AbortController();
       try {
         steering = [];
@@ -481,12 +500,14 @@ async function action(_, op, data) {
                 ? { ...event, turnId: data.turnId }
                 : event,
             ),
-          approve: (detail) =>
-            new Promise((resolve) => {
-              const id = randomUUID();
-              pending = { id, resolve };
-              emit({ type: "approval", id, ...detail });
-            }),
+          approve: fullAccess
+            ? async () => true
+            : (detail) =>
+                new Promise((resolve) => {
+                  const id = randomUUID();
+                  pending = { id, resolve };
+                  emit({ type: "approval", id, ...detail });
+                }),
         });
       } catch (e) {
         if (!active.signal.aborted) emit({ type: "failure", text: e.message });
@@ -536,6 +557,7 @@ async function launch() {
   win.once("ready-to-show", () => win.show());
   win.on("closed", () => {
     cancel();
+    clearCredentials();
     picked.clear();
     background?.abort();
     drafting?.controller.abort();
@@ -546,7 +568,13 @@ async function launch() {
 app
   .whenReady()
   .then(async () => {
-    if (process.platform !== "darwin") Menu.setApplicationMenu(null);
+    if (process.platform === "darwin") {
+      reuseKeychain();
+      powerMonitor.on("lock-screen", lockKeychain);
+      powerMonitor.on("suspend", lockKeychain);
+      powerMonitor.on("user-did-resign-active", lockKeychain);
+    } else Menu.setApplicationMenu(null);
+    app.on("before-quit", clearCredentials);
     const recent = config().recent.find((p) => fs.existsSync(p));
     switchTo(recent || (!app.isPackaged ? process.cwd() : null));
     ipcMain.handle("atlas", action);

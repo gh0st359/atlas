@@ -1,4 +1,10 @@
-import { protect, reveal, forget } from "./credentials.js";
+import {
+  protect,
+  reveal,
+  forget,
+  hasTemporary,
+  setTemporary,
+} from "./credentials.js";
 import { config, configure } from "./store.js";
 
 // Catalog entries are hints for offline setup. A model ID is never restricted to this list.
@@ -136,7 +142,9 @@ export function registry(c = config()) {
   for (const p of result.values()) {
     p.key = p.env ? process.env[p.env] : undefined;
     p.secret = c.keys[p.id];
+    p.temporary = hasTemporary(p.id, p.baseUrl);
     p.ready =
+      p.temporary ||
       !!p.key ||
       !!p.secret ||
       !!p.keyless ||
@@ -158,7 +166,7 @@ export function registry(c = config()) {
 export function catalog() {
   const c = config();
   const providers = [...registry(c).values()].map(
-    ({ id, name, models, ready, api, env }) => ({
+    ({ id, name, models, ready, api, env, temporary }) => ({
       id,
       name,
       models,
@@ -166,6 +174,7 @@ export function catalog() {
       api,
       env,
       stored: !!c.keys[id],
+      temporary,
       legacy: typeof c.keys[id] === "string",
     }),
   );
@@ -191,7 +200,14 @@ export function lookup(id) {
     throw Error("Set " + p.env + " or connect " + p.name + " in Settings.");
   return reveal({ ...p, model });
 }
-export function connect({ id, model, key, baseUrl, api = "chat" }) {
+export function connect({
+  id,
+  model,
+  key,
+  baseUrl,
+  api = "chat",
+  sessionOnly = false,
+}) {
   if (
     !/^[a-z][a-z0-9_-]*$/.test(id) ||
     id in Object.prototype ||
@@ -212,23 +228,37 @@ export function connect({ id, model, key, baseUrl, api = "chat" }) {
     )
       throw Error("Invalid endpoint or protocol");
   } else if (!p) throw Error("Unknown provider");
+  const url = baseUrl ? baseUrl.replace(/\/+$/, "") : p.baseUrl;
+  if (
+    sessionOnly &&
+    key?.trim() &&
+    process.env[p?.env || id.toUpperCase() + "_API_KEY"]
+  )
+    throw Error(
+      "A provider environment variable is already set. Remove it before using a temporary key.",
+    );
   configure((c) => {
     if (baseUrl)
       c.providers[id] = {
         api,
         models: [model],
-        baseUrl: baseUrl.replace(/\/+$/, ""),
+        baseUrl: url,
         env: id.toUpperCase() + "_API_KEY",
         keyless: !key?.trim(),
       };
-    if (key?.trim()) {
-      const url = baseUrl ? c.providers[id].baseUrl : p.baseUrl;
+    if (key?.trim() && !sessionOnly) {
       const record = protect(id, url, key.trim());
       if (record.store !== "keychain") forget(id, url, c.keys[id]);
       c.keys[id] = record;
     }
     c.model = id + "/" + model.trim();
   });
+  if (sessionOnly && key?.trim()) setTemporary(id, url, key.trim());
+}
+export function removeTemporary(id) {
+  const p = registry().get(id);
+  if (!p) throw Error("Unknown provider");
+  setTemporary(id, p.baseUrl, null);
 }
 export function migrate() {
   const providers = registry(),

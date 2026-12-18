@@ -1,6 +1,7 @@
 import { createRequire } from "node:module";
 import {
   randomBytes,
+  randomUUID,
   createCipheriv,
   createDecipheriv,
   scryptSync,
@@ -11,6 +12,47 @@ import { home, hash } from "./store.js";
 const localRequire = createRequire(import.meta.url);
 function account(id, url) {
   return hash(JSON.stringify([home, id, url || ""]));
+}
+// Only the macOS desktop process opts into reusing successful Keychain
+// reads. A provider, profile or endpoint change must never reuse another key.
+const unlocked = new Map();
+const temporary = new Map();
+let reuse = false;
+function drop(store, name) {
+  store.get(name)?.bytes.fill(0);
+  store.delete(name);
+}
+function put(store, name, value, revision) {
+  drop(store, name);
+  if (value) store.set(name, { bytes: Buffer.from(value, "utf8"), revision });
+}
+export function reuseKeychain() {
+  reuse = true;
+}
+export function lockKeychain() {
+  for (const name of unlocked.keys()) drop(unlocked, name);
+}
+export function clearCredentials() {
+  lockKeychain();
+  for (const name of temporary.keys()) drop(temporary, name);
+}
+export function setTemporary(id, url, key) {
+  const name = account(id, url);
+  drop(unlocked, name);
+  put(temporary, name, key);
+}
+export function hasTemporary(id, url) {
+  return temporary.has(account(id, url));
+}
+function readKeychain(id, url, revision) {
+  const name = account(id, url);
+  const item = unlocked.get(name);
+  if (reuse && item && revision === item.revision)
+    return item.bytes.toString("utf8");
+  drop(unlocked, name);
+  const value = native(id, url, (e) => e.getPassword());
+  if (reuse && value) put(unlocked, name, value, revision);
+  return value;
 }
 function native(id, url, fn) {
   try {
@@ -55,15 +97,20 @@ export function protect(id, url, key) {
     };
   }
   native(id, url, (e) => e.setPassword(key));
-  return { store: "keychain" };
+  drop(temporary, account(id, url));
+  const revision = randomUUID();
+  if (reuse) put(unlocked, account(id, url), key, revision);
+  return { store: "keychain", revision };
 }
 export function reveal(p) {
   const secret = p.secret;
   delete p.secret;
+  if (!p.key && temporary.size)
+    p.key = temporary.get(account(p.id, p.baseUrl))?.bytes.toString("utf8");
   if (p.key || !secret) return p;
   if (typeof secret === "string") p.key = secret;
   else if (secret.store === "keychain")
-    p.key = native(p.id, p.baseUrl, (e) => e.getPassword());
+    p.key = readKeychain(p.id, p.baseUrl, secret.revision);
   else if (secret.store === "vault") {
     const blob = Buffer.from(secret.blob, "base64");
     const decipher = createDecipheriv(
@@ -90,5 +137,6 @@ export function reveal(p) {
   return p;
 }
 export function forget(id, url, secret) {
+  setTemporary(id, url, null);
   if (secret?.store === "keychain") native(id, url, (e) => e.deletePassword());
 }

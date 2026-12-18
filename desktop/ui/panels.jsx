@@ -98,6 +98,7 @@ function Models({ data, act, close }) {
     [model, set] = useState(
       data.selected?.slice(initial.length + 1) || data.providers[0].models[0],
     );
+  const [sessionOnly, setSessionOnly] = useState(false);
   const [key, secret] = useState(""),
     [name, label] = useState(""),
     [url, endpoint] = useState(""),
@@ -106,6 +107,7 @@ function Models({ data, act, close }) {
   const [loading, wait] = useState(false);
   function change(id) {
     pick(id);
+    setSessionOnly(false);
     secret("");
     set(data.providers.find((x) => x.id === id)?.models[0] || "");
   }
@@ -118,6 +120,7 @@ function Models({ data, act, close }) {
             id: p ? id : name,
             model,
             key,
+            sessionOnly,
             baseUrl: p ? undefined : url,
             api,
           })
@@ -220,17 +223,42 @@ function Models({ data, act, close }) {
           />
         </label>
       )}
+      {!!key.trim() && (
+        <label>
+          Key storage
+          <select
+            value={sessionOnly ? "temporary" : "secure"}
+            onChange={(e) => setSessionOnly(e.target.value === "temporary")}
+          >
+            <option value="secure">Save securely on this device</option>
+            <option value="temporary">This session only</option>
+          </select>
+        </label>
+      )}
       <small>
-        {id === "bedrock"
-          ? "Uses your AWS credential chain and region."
-          : id === "lmstudio" || id === "ollama"
-            ? "Start your local server and use its installed model ID."
-            : p?.legacy
-              ? "Legacy plaintext key. Enter it again to use secure storage."
-              : "Uses your OS credential store or ATLAS_VAULT_KEY. Provider environment variables take precedence."}
+        {sessionOnly && key.trim()
+          ? "Keep this key in memory until you close the Atlas window. No Keychain access for this key. Any saved key stays in place."
+          : p?.temporary && !key.trim()
+            ? "Using a temporary key until this window closes. Any saved key is available again after that."
+            : id === "bedrock"
+              ? "Uses your AWS credential chain and region."
+              : id === "lmstudio" || id === "ollama"
+                ? "Start your local server and use its installed model ID."
+                : p?.legacy
+                  ? "Legacy plaintext key. Enter it again to use secure storage."
+                  : "Uses your OS credential store or ATLAS_VAULT_KEY. Provider environment variables take precedence."}
       </small>
       <div className="actions">
-        {(p?.stored || p?.name === id) && (
+        {p?.temporary && (
+          <button
+            type="button"
+            className="outline"
+            onClick={() => act("remove-temporary", id)}
+          >
+            Forget temporary key
+          </button>
+        )}
+        {!p?.temporary && (p?.stored || p?.name === id) && (
           <button
             type="button"
             className="danger"
