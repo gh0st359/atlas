@@ -1,6 +1,6 @@
 {
   "name": "@gh0st359/atlas",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Personal AI assistant for desktop and terminal, with local and hosted models",
   "type": "module",
   "bin": {

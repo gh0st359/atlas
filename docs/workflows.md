@@ -30,12 +30,20 @@ The browser keeps up to ten tabs in a temporary profile. Hiding it preserves tab
 
 Use **Tools → Visual workspace** for repeatable checks, window captures and screenshot comparison. It uses a separate browser profile and has its own installation requirements.
 
+## Choose Agent permissions
+
+In the desktop composer, the shield beside **Agent** controls how Atlas asks for permission. On a narrow screen, select the shield icon. Copy an answer with the button below it. Workbench remains available in Tools. [See the permissions menu](agent-permissions.png).
+
+- **Default** asks before commands, changes and browser actions. You can inspect a request and allow it once or deny it.
+- **Full access** lets Atlas run tools without asking for each step. Select **Enable for this chat** only in a trusted folder. Commands can access files and networks with your account permissions, including outside the workspace. Atlas can use connected tools, update workspace memory, use signed-in tabs and send page contents and screenshots to your model without another prompt.
+- Press **Esc** to stop the current task, then select **Default** to resume approvals. Switching chats, changing workspaces, leaving Agent mode or reopening Atlas resets the choice. The setting applies to foreground desktop Agent tasks. Chat, Plan, Edit, terminal sessions and scheduled work keep their usual permissions.
+
 ## Let Atlas use the browser
 
 In the desktop app, select **Agent** and a model that supports tools. Try “Open example.org and tell me where the More information link leads. Stay on the page.” Atlas can also search the web or use a page you already have open.
 
 1. For an existing page, select **Use tab** in the browser footer. This starts a prompt and switches Chat or Plan to Agent. Agent can also use workspace tools. Finish the request, for example “fill in the trip name and choose Sunset. Stop before saving.”
-2. Check the site address, actions, text to enter and what will be shared. **Allow once** authorizes just that request, including in Edit mode. A read also needs approval. **Deny** skips the request.
+2. With default permissions, check the site address, actions, text to enter and what will be shared. **Allow once** authorizes just that request, including in Edit mode. A read also needs approval. **Deny** skips the request.
 3. Follow the blue pointer, highlighted target and live step count. Atlas can hover, click, replace or append text, choose an option, press common keys, scroll or check for a result. It can do up to 20 steps in one approval. Long text arrives in groups. Reduced motion skips pointer travel and inserts the text together.
 4. Choose **Take over** or press **Esc** to stop the task. Switching away from the active tab or closing it also interrupts control. The page stays available after Take over. You can finish by hand or send a new request. Actions already sent to a site can take effect immediately.
 
@@ -43,7 +51,7 @@ In the desktop app, select **Agent** and a model that supports tools. Try “Ope
 
 The agent works in the same temporary browser profile as your open tabs. This may include a signed-in session. Page text, control labels, link paths and any requested screenshot go to your model and can remain in the conversation. **Add to chat** gives you a chance to edit the excerpt first. Avoid secrets, private pages and payment flows. Handle sign-in yourself.
 
-Approval covers the main page on one origin. A link to a different origin needs a new request. Pages can still contact other services and submit data. Atlas targets visible controls in the main document. Embedded frames, unusual widgets, popups or sign-in redirects may require your help. A missing or ambiguous control can stop a sequence. Check the page before retrying any submission.
+Each tool call covers the main page on one origin. A link to a different origin needs a new request. Full access allows new requests automatically. Pages can still contact other services and submit data. Atlas targets visible controls in the main document. Embedded frames, unusual widgets, popups or sign-in redirects may require your help. A missing or ambiguous control can stop a sequence. Check the page before retrying any submission.
 
 ## Let Atlas assemble a team
 
