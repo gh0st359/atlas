@@ -129,6 +129,7 @@ function emit(e) {
       e.message;
     e = {
       type: "message",
+      turnId: e.turnId,
       message: { role, text, name, error, id, calls, model, usage, files },
     };
   }
@@ -459,6 +460,7 @@ async function action(_, op, data) {
       try {
         steering = [];
         await run(session, {
+          liveBrowser: web.forTurn(active.signal, data.still === true),
           steer: () => steering.splice(0),
           prompt: data.prompt,
           mode: data.mode,
@@ -471,7 +473,14 @@ async function action(_, op, data) {
           screen: data.screen,
           reasoning: config().reasoning,
           signal: active.signal,
-          emit,
+          emit: (event) =>
+            emit(
+              ["delta", "message", "tool", "status", "output"].includes(
+                event.type,
+              )
+                ? { ...event, turnId: data.turnId }
+                : event,
+            ),
           approve: (detail) =>
             new Promise((resolve) => {
               const id = randomUUID();
@@ -515,7 +524,7 @@ async function launch() {
       sandbox: true,
     },
   });
-  web = browser(win, emit);
+  web = browser(win, emit, cancel);
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   win.webContents.on("will-navigate", (e) => e.preventDefault());
   win.webContents.session.setPermissionRequestHandler((_w, _p, cb) =>

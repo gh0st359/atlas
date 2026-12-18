@@ -8,6 +8,8 @@ files:
   - desktop/main.js
   - desktop/attachments.js
   - desktop/web.js
+  - desktop/live.js
+  - desktop/live-page.js
   - desktop/address.js
   - desktop/icon.png
   - desktop/preload.cjs

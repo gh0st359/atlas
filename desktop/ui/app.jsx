@@ -1,4 +1,4 @@
-import { Dock } from "./dock";
+import { Dock, BrowserApproval } from "./dock";
 import React, { useEffect, useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import Markdown from "react-markdown";
@@ -153,8 +153,18 @@ function Thread({
               <details className={"tool " + (m.error ? "failed" : "")} key={i}>
                 <summary>
                   {m.error ? <X /> : <Check />}
-                  {m.name}
+                  {m.name === "browser" ? "Browser" : m.name}
                   <span>
+                    {m.name === "browser" &&
+                      ((typeof call?.args?.url === "string" && call.args.url) ||
+                        (typeof call?.args?.search === "string" &&
+                          call.args.search) ||
+                        (call?.args?.steps?.length
+                          ? call.args.steps.length === 1 &&
+                            typeof call.args.steps[0]?.action === "string"
+                            ? call.args.steps[0].action
+                            : call.args.steps.length + " actions"
+                          : "Read tab"))}
                     {call?.args?.path ||
                       call?.args?.command ||
                       call?.args?.query}
@@ -272,6 +282,9 @@ function App() {
     localStorage.setItem("pin-" + id, active ? "no" : "yes");
     pin(active ? pins.filter((t) => t !== id) : [...pins, id]);
   }
+  // IPC event delivery and invoke() completion use different channels. A
+  // late delta or message must never duplicate the saved answer.
+  const activeTurn = useRef(null);
   const [still, reduce] = useState(
     () => localStorage.getItem("still") === "yes",
   );
@@ -393,6 +406,7 @@ function App() {
     warn("");
     try {
       const result = await api.call(op, data);
+      if (op === "send") activeTurn.current = null;
       if (result) {
         // The saved transcript includes this turn. Drop the transient copy in
         // the same React update so it never renders alongside the saved one.
@@ -443,6 +457,7 @@ function App() {
   useEffect(() => {
     act("state");
     return api.subscribe((e) => {
+      if (e.turnId && e.turnId !== activeTurn.current) return;
       if (e.type === "context")
         log(e.model + " · " + e.memories.length + " memories");
       if (e.type === "mission") setLive(e.status === "running" ? e.root : "");
@@ -471,6 +486,11 @@ function App() {
       if (e.type === "worker") log("Researching · " + e.text);
       if (e.type === "plan")
         set((s) => ({ ...s, session: { ...s.session, plan: e.steps } }));
+      if (e.type === "web-reveal") {
+        expand(false);
+        inspect(false);
+        openDock((prev) => prev || { agent: true });
+      }
       if (e.type === "approval") {
         expand(false);
         confirm(e);
@@ -483,8 +503,8 @@ function App() {
       if (e.key === "Escape") {
         if (panel) show("");
         else if (menu) pop("");
-        else if (wide) expand(false);
         else if (busy) act("stop");
+        else if (wide) expand(false);
         else if (dock) hideBrowser();
         else if (view && !busy) navigate("");
         else inspect(false);
@@ -569,8 +589,11 @@ function App() {
     type("");
     wait(true);
     pop("");
+    activeTurn.current = crypto.randomUUID();
     const result = await act("send", {
+      turnId: activeTurn.current,
       prompt: task,
+      still: still || matchMedia("(prefers-reduced-motion: reduce)").matches,
       screen,
       files,
       picked: picked.map((f) => f.id),
@@ -578,6 +601,7 @@ function App() {
       mode,
       model: auto ? "auto" : d.selected,
     });
+    activeTurn.current = null;
     if (!result || result.session.messages.length === s.messages.length)
       type(task);
     else {
@@ -1013,7 +1037,9 @@ function App() {
                     <ShieldCheck />
                     {ask.title}
                   </b>
-                  {ask.kind === "edit" ? (
+                  {ask.kind === "live-browser" ? (
+                    <BrowserApproval ask={ask} />
+                  ) : ask.kind === "edit" ? (
                     <Patch text={ask.detail} />
                   ) : (
                     <pre>{ask.detail}</pre>
@@ -1258,7 +1284,24 @@ function App() {
           {...{ wide, expand, busy, reviewPage }}
           request={dock}
           close={hideBrowser}
-          obscured={!!(panel || ask || menu || dropping)}
+          obscured={
+            !!(
+              panel ||
+              (ask && ask.kind !== "live-browser") ||
+              menu ||
+              dropping
+            )
+          }
+          useTab={() => {
+            expand(false);
+            if (mode === "chat" || mode === "plan") change("agent");
+            type((v) =>
+              v.startsWith("In the current browser tab, ")
+                ? v
+                : "In the current browser tab, " + v,
+            );
+            focus();
+          }}
           search={() => {
             if (!busy) show("Search");
           }}

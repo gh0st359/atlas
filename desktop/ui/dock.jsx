@@ -1,5 +1,7 @@
 import React, { useEffect, useLayoutEffect, useState, useRef } from "react";
 import {
+  MousePointer2,
+  Hand,
   ArrowLeft,
   ArrowRight,
   ChevronUp,
@@ -23,8 +25,44 @@ import { Btn, key } from "./panels";
 import "./dock.css";
 
 const api = window.atlas;
+export function BrowserApproval({ ask }) {
+  return (
+    <>
+      <div className="visitPlan">
+        <div className="visitSite">
+          <Globe size={15} />
+          <bdi>{ask.site}</bdi>
+        </div>
+        {ask.items.map(({ label, target, value }, index) => (
+          <div className="visitStep" key={index}>
+            <span>{index + 1}</span>
+            <div>
+              {label}{" "}
+              <strong>
+                <bdi>{target}</bdi>
+              </strong>
+              {value !== undefined && (
+                <code>
+                  <bdi>{JSON.stringify(value)}</bdi>
+                </code>
+              )}
+            </div>
+          </div>
+        ))}
+        {ask.vision && (
+          <div className="visitSite">
+            <Camera size={15} /> Include a screenshot
+          </div>
+        )}
+      </div>
+      <p className="visitNotice">{ask.detail}</p>
+    </>
+  );
+}
+
 export function Dock({
   request,
+  useTab,
   close,
   wide,
   expand,
@@ -57,6 +95,12 @@ export function Dock({
   const call = (name, data = {}) =>
     api.call("web-" + name, { id, ...data }).catch(error);
   useEffect(
+    () => () => {
+      api.call("web-detach").catch(() => {});
+    },
+    [],
+  );
+  useEffect(
     () =>
       api.subscribe((e) => {
         if (e.type === "web-state") {
@@ -75,7 +119,7 @@ export function Dock({
         await api.call("web-start");
         error(e);
       });
-    if (!request.url) addressFocus();
+    if (!request.url && !request.agent) addressFocus();
   }, [request]);
   useLayoutEffect(() => {
     const el = slot.current;
@@ -85,7 +129,7 @@ export function Dock({
     }
     function position() {
       const { x, y, width, height } = el.getBoundingClientRect();
-      api.call("web-bounds", { x, y, width, height });
+      api.call("web-bounds", { id, x, y, width, height });
     }
     const observer = new ResizeObserver(position);
     position();
@@ -181,7 +225,8 @@ export function Dock({
       onKeyDown={(e) => {
         if (e.key === "Escape" && !obscured) {
           e.stopPropagation();
-          if (find !== null) endFind();
+          if (state.progress) call("takeover");
+          else if (find !== null) endFind();
           else if (err) warn("");
           else if (wide) expand(false);
           else close();
@@ -385,8 +430,41 @@ export function Dock({
         </div>
       )}
       <div className="webFoot">
-        {tab?.url ? (
+        {state.progress ? (
+          <div className="browserDrive">
+            <MousePointer2 className="drivePointer" />
+            <div role="status">
+              <strong>
+                Atlas{" "}
+                {state.progress.total > 0 && state.progress.index > 0 && (
+                  <span>
+                    {" "}
+                    · {state.progress.index} of {state.progress.total}
+                  </span>
+                )}
+              </strong>
+              <span title={state.progress.label}>{state.progress.label}</span>
+            </div>
+            <button
+              className="takeover"
+              onClick={() => call("takeover")}
+              title="Stop the task and take over (Esc)"
+            >
+              <Hand />
+              Take over
+            </button>
+          </div>
+        ) : tab?.url ? (
           <>
+            <button
+              className="useTab"
+              disabled={!ready}
+              title="Start an Agent request for the visible tab"
+              onClick={useTab}
+            >
+              <MousePointer2 />
+              Use tab
+            </button>
             <button
               disabled={!ready}
               onClick={() => share(false)}

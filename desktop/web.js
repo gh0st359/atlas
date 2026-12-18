@@ -1,14 +1,17 @@
 import { WebContentsView, session } from "electron";
 import { randomUUID } from "node:crypto";
+import { setTimeout as sleep } from "node:timers/promises";
+import { approval, planVisit, drive } from "./live.js";
 import { address } from "./address.js";
 import { webSpec } from "../src/browser.js";
 
 // Remote content never shares storage, privileges, preload code or a renderer
 // with the shell. The shell owns the address bar and the view's visible bounds.
-export function browser(win, emit) {
+export function browser(win, emit, cancel) {
   const partition = "atlas-web-" + randomUUID();
   let storage,
     current,
+    job,
     rect,
     disposed = false;
   const tabs = [];
@@ -35,6 +38,7 @@ export function browser(win, emit) {
     emit({
       type: "web-state",
       current: current?.id,
+      progress: job?.progress,
       tabs: tabs.map(({ id, url, title, error, wc, found }) => ({
         id,
         url,
@@ -68,6 +72,7 @@ export function browser(win, emit) {
   function close(tab) {
     const index = tabs.indexOf(tab);
     if (index < 0) return;
+    if (tab === job?.tab) cancel();
     tabs.splice(index, 1);
     if (tab === current) current = tabs[index] || tabs.at(-1);
     win.contentView.removeChildView(tab.view);
@@ -76,6 +81,7 @@ export function browser(win, emit) {
     if (!tabs.length) storage?.clearData().catch(() => {});
   }
   function create(url) {
+    if (job) cancel();
     if (tabs.length >= 10) throw Error("Close a tab before opening another.");
     const view = new WebContentsView({
       webPreferences: {
@@ -95,11 +101,20 @@ export function browser(win, emit) {
     const wc = view.webContents;
     view.setVisible(false);
     win.contentView.addChildView(view);
-    const tab = { id: randomUUID(), url: "", title: "", error: "", view, wc };
+    const tab = {
+      revision: 0,
+      id: randomUUID(),
+      url: "",
+      title: "",
+      error: "",
+      view,
+      wc,
+    };
     tabs.push(tab);
     current = tab;
     wc.setWindowOpenHandler(({ url, disposition }) => {
       if (
+        !job &&
         rect &&
         tab === current &&
         tabs.length < 10 &&
@@ -122,7 +137,19 @@ export function browser(win, emit) {
       )
         return;
       try {
-        webSpec({ url: e.url });
+        const { url } = webSpec({ url: e.url });
+        if (
+          job?.tab === tab &&
+          e.isMainFrame &&
+          new URL(url).origin !== job.origin
+        ) {
+          e.preventDefault();
+          job.stop.abort(
+            Error(
+              "The link opens another site. Request approval for that URL separately.",
+            ),
+          );
+        }
       } catch {
         e.preventDefault();
       }
@@ -130,6 +157,11 @@ export function browser(win, emit) {
     wc.on("will-frame-navigate", guard);
     wc.on("will-redirect", guard);
     wc.on("before-input-event", (e, key) => {
+      if (job?.tab === tab && key.type === "keyDown" && key.key === "Escape") {
+        e.preventDefault();
+        cancel();
+        return;
+      }
       if (
         tab !== current ||
         !rect ||
@@ -151,6 +183,12 @@ export function browser(win, emit) {
         fn?.(...args);
         notify();
       });
+    wc.on("did-start-navigation", (e) => {
+      if (e.isMainFrame) {
+        tab.revision++;
+        tab.names = null;
+      }
+    });
     listen("did-start-loading");
     listen("did-stop-loading");
     listen("did-navigate", (_e, url) => {
@@ -182,6 +220,7 @@ export function browser(win, emit) {
     });
     if (url) load(tab, url);
     else notify();
+    return tab;
   }
   async function share(tab, image) {
     if (!rect || tab.error || !tab.url || tab.wc.isLoadingMainFrame())
@@ -221,6 +260,9 @@ export function browser(win, emit) {
     rect = null;
     place();
   }
+  win.on("minimize", () => {
+    if (job) cancel();
+  });
   win.webContents.on("did-start-loading", hide);
   win.webContents.on("render-process-gone", hide);
   win.once("closed", () => {
@@ -230,7 +272,26 @@ export function browser(win, emit) {
     tabs.length = 0;
     storage?.clearData().catch(() => {});
   });
-  return (op, data) => {
+  function dispatch(op, data) {
+    if (
+      job &&
+      [
+        "web-go",
+        "web-stop",
+        "web-back",
+        "web-forward",
+        "web-switch",
+        "web-reload",
+        "web-takeover",
+      ].includes(op)
+    )
+      cancel();
+    if (op === "web-takeover") return;
+    if (op === "web-detach") {
+      if (job) cancel();
+      return hide();
+    }
+
     if (op === "web-bounds") {
       if (!data) return hide();
       const { width, height } = win.getContentBounds();
@@ -240,6 +301,7 @@ export function browser(win, emit) {
       const w = Math.min(width - x, Math.round(data.width * z)),
         h = Math.min(height - y, Math.round(data.height * z));
       if (!(x >= 0 && y >= 44 && w > 0 && h > 0)) return hide();
+      if (data.id !== current?.id) return;
       rect = { x, y, width: w, height: h };
       place();
       return;
@@ -287,5 +349,103 @@ export function browser(win, emit) {
       default:
         throw Error("Unknown browser action.");
     }
+  }
+
+  // A task can continue on the tab it started with, never on a different
+  // tab the user happened to switch to while a model was thinking.
+  dispatch.forTurn = (signal, still) => {
+    let bound = rect && current?.url && !current.error ? current : null;
+    return async (args, permit) => {
+      signal.throwIfAborted();
+      const existing =
+        bound &&
+        current === bound &&
+        rect &&
+        !bound.error &&
+        !bound.wc.isDestroyed();
+      const plan = planVisit(args, existing ? bound.wc.getURL() : null);
+      const revision = bound?.revision;
+      const review = approval(plan);
+      if (!plan.open)
+        for (const item of review.items) {
+          const label = bound.names?.get(item.target);
+          if (label) item.target = label + " (" + item.target + ")";
+        }
+      await permit(review);
+      signal.throwIfAborted();
+      if (disposed || job) throw Error("Browser unavailable.");
+      if (
+        !plan.open &&
+        (current !== bound ||
+          !rect ||
+          bound.revision !== revision ||
+          bound.wc.getURL() !== plan.url ||
+          bound.wc.isLoadingMainFrame())
+      )
+        throw Error("The approved tab changed. Review the page again.");
+      const tab = plan.open ? create() : bound;
+      bound = tab;
+      const stop = new AbortController();
+      const deadline = AbortSignal.any([
+        signal,
+        stop.signal,
+        AbortSignal.timeout(60000),
+      ]);
+      const task = { tab, origin: plan.origin, stop };
+      job = task;
+      function status(label, index = 0) {
+        if (job !== task) return;
+        task.progress = { label, index, total: plan.steps.length };
+        notify();
+      }
+      function check() {
+        deadline.throwIfAborted();
+        if (
+          disposed ||
+          job !== task ||
+          current !== tab ||
+          !rect ||
+          !tab.view.getVisible() ||
+          tab.wc.isDestroyed() ||
+          win.isMinimized() ||
+          !win.isVisible() ||
+          tab.error
+        )
+          throw Error(
+            "Browser control stopped. Keep the approved tab visible.",
+          );
+        const url = tab.wc.getURL();
+        if (url && url !== "about:blank" && new URL(url).origin !== plan.origin)
+          throw Error("Browser control stopped at a different site.");
+      }
+      try {
+        if (plan.open) {
+          rect = null;
+          emit({ type: "web-reveal" });
+          load(tab, plan.url);
+          status("Opening " + new URL(plan.url).hostname);
+          const until = Date.now() + 6000;
+          while (!rect && !tab.error && Date.now() < until)
+            await sleep(20, undefined, { signal: deadline });
+        } else status("Reading page");
+        check();
+        return await drive(tab, plan, {
+          signal: deadline,
+          check,
+          status,
+          still,
+        });
+      } finally {
+        if (
+          deadline.aborted &&
+          !tab.wc.isDestroyed() &&
+          tab.wc.isLoadingMainFrame()
+        )
+          tab.wc.stop();
+        if (job === task) job = null;
+        notify();
+      }
+    };
   };
+  return dispatch;
 }

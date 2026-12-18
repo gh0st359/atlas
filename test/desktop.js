@@ -74,6 +74,7 @@ const app = await _electron.launch({
   args: [
     ...(process.env.ATLAS_EXEC ? [] : ["desktop/main.js"]),
     ...(process.platform === "linux" ? ["--no-sandbox"] : []),
+    "--user-data-dir=" + path.join(dir, "electron-profile"),
     "--disable-gpu",
   ],
   env: { ...process.env, ATLAS_HOME: state },
@@ -598,3 +599,5 @@ try {
   server.close();
   fs.rmSync(dir, { force: true, recursive: true });
 }
+
+await import("./live-desktop.mjs");
