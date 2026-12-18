@@ -1,6 +1,6 @@
 # Build Atlas locally
 
-Use a trusted checkout of the [preview tag](https://github.com/gh0st359/atlas/tree/v1.1.1), Git and Node.js 24 with npm. Building downloads dependencies and the Electron runtime. For the Mac installer see [the Mac guide](mac.md).
+Use a trusted checkout of the [preview tag](https://github.com/gh0st359/atlas/tree/v1.2.0), Git and Node.js 24 with npm. Building downloads dependencies and the Electron runtime. For the Mac installer see [the Mac guide](mac.md).
 
 ```sh
 npm ci
