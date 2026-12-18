@@ -47,6 +47,10 @@ node scripts/verify-release.mjs --version 1.1.1 --file ~/Downloads/Atlas-1.1.1-m
 
 The manual **Check the Mac download and local installer** workflow accepts a version like `1.1.1`. It downloads the Apple Silicon disk image and portable CLI directly from the matching draft or release, checks their pinned hashes and tests the source installer, the mounted copy and the CLI separately. The Sequoia input selects macOS 15 for testing on an earlier OS. Enable its publisher input only for a Developer ID build.
 
+## Local Mac source kit
+
+From a checkout with the version tag, run `bash scripts/mac-source-kit.sh 1.2.1`. This needs Git, Node.js, zip, unzip and tar. It checks the tagged package version and includes the exact tagged source, the local install script and a Finder launcher. The ZIP is written to `release/1.2.1/`. This is a source distribution. Test installation on macOS before making claims about compatibility or signing.
+
 ## Public download check
 
 [Check public Atlas downloads](../.github/workflows/public-downloads.yml) runs when the repository becomes public. A maintainer can rerun it on main after publishing a new preview. It uses the packaged version in `docs/releases/current`, requests the release page and all download URLs without GitHub credentials and checks each file against the manifest committed on main. Update the version file and README download links together when the release and its checksums are available. No downloaded executable runs during this check.

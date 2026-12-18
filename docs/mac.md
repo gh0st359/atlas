@@ -8,6 +8,12 @@ Check the DMG against the release's SHA256SUMS using `shasum -a 256 Atlas-*-mac-
 
 **Atlas 1.2.0 uses an ad-hoc signature.** Apple has not notarized this preview. Gatekeeper can block the download. The local build below is available if you have reviewed the source and trust it.
 
+## Install the 1.2.1 source kit
+
+The kit contains the source and an installer for Apple Silicon and Intel Macs. It needs Node.js 24 with npm and internet access to download dependencies. Unzip **Atlas-1.2.1-Mac-Source.zip**, review **Read Me.txt** and the included scripts, then open **Install Atlas.command**. This builds, verifies and opens **~/Applications/Atlas 1.2.1.app**. The installer stops if that destination exists. Keep your previous copy until you have checked the new app.
+
+If you have a repository checkout, you can generate this kit with `bash scripts/mac-source-kit.sh 1.2.1`. Without the kit, use the command below.
+
 ## Build from the tagged source
 
 With Git access to the repository, npm and Node.js 24, you can build Atlas 1.2.1 locally, including the new permissions menu and Keychain changes. This command creates a new folder named atlas-1.2.1 in your current directory. It runs the installer only if the clone succeeds.

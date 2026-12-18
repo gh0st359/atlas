@@ -6,6 +6,8 @@
 
 All 78 tests passed on Linux at `39924625af80d19d7e0ac02c21b87f7674dd0e39`. The terminal and Electron suites passed with a loopback tool-calling provider. Tests covered an Agent turn that wrote a file, ran an echo command and checked the browser without approval prompts. Switching to Default, changing modes and starting a new conversation restored the expected permissions. A temporary key was used for a request, removed and checked against the on-disk configuration. A simulated Keychain verified repeated lookups, invalidation, replacement, endpoint separation and disconnection.
 
+The local [Linux x64 archive and Mac source kit checksums](releases/1.2.1-local-SHA256SUMS) identify two separately prepared files. The extracted Linux desktop application passed the Electron suite, including browser control, permission changes and temporary provider keys. The Mac kit passed an archive integrity check. Its 168 source files matched the tag byte for byte and both shell scripts passed syntax checks. These local files are separate from the GitHub installer release.
+
 The [native jobs](https://github.com/gh0st359/atlas/actions/runs/50387068767) did not start. Mac prompt frequency and the Windows and Mac applications still need native verification for this revision. The packaged release below uses the earlier browser build.
 
 ## Version 1.2.0 · Early access
