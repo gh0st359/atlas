@@ -1,5 +1,17 @@
 # Verifying Atlas
 
+## Version 1.3.0 · Early access
+
+[Source tag](https://github.com/gh0st359/atlas/tree/v1.3.0) · [Changes](releases/1.3.0.md) · [Checksums](releases/1.3.0-SHA256SUMS)
+
+[Native builds](https://github.com/gh0st359/atlas/actions/runs/50530275374) · [Verified packages](https://github.com/gh0st359/atlas/actions/runs/50531197310) · [Extracted CLI checks](https://github.com/gh0st359/atlas/actions/runs/50531199429) · [Apple Silicon installation](https://github.com/gh0st359/atlas/actions/runs/50531343366)
+
+The Linux suite passed all 87 tests. The Electron tests cover prompt copying, renaming and deleting inactive chats, keeping drafts intact, browser takeover, checkboxes, switches, web components, nested scrolling and double-clicks on changing pages.
+
+Additional Linux tests used a local tool-calling provider. A desktop run completed 205 file-listing calls. Stop interrupted a separate run. The CLI completed 215 calls by default and stopped after two with `--steps 2`. In one approved browser visit, Atlas filled a test field 49 times and clicked Save once. The visit took about 73 seconds. These tests exercise the harness and do not measure a model’s reasoning or reliability.
+
+Mac builds are ad-hoc signed without Apple notarization. Windows packages lack publisher signatures.
+
 ## Version 1.2.1 · Early access
 
 [Source tag](https://github.com/gh0st359/atlas/tree/v1.2.1) · [Local install](mac.md#build-from-the-tagged-source) · [Changes](releases/1.2.1.md)
