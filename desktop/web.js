@@ -386,15 +386,17 @@ export function browser(win, emit, cancel) {
       const tab = plan.open ? create() : bound;
       bound = tab;
       const stop = new AbortController();
-      const deadline = AbortSignal.any([
-        signal,
-        stop.signal,
-        AbortSignal.timeout(60000),
-      ]);
+      // Bound stalled actions, not the total length of a progressing visit.
+      const timer = setTimeout(
+        () => stop.abort(Error("Browser action timed out.")),
+        60000,
+      );
+      const deadline = AbortSignal.any([signal, stop.signal]);
       const task = { tab, origin: plan.origin, stop };
       job = task;
       function status(label, index = 0) {
         if (job !== task) return;
+        timer.refresh();
         task.progress = { label, index, total: plan.steps.length };
         notify();
       }
@@ -436,6 +438,7 @@ export function browser(win, emit, cancel) {
           still,
         });
       } finally {
+        clearTimeout(timer);
         if (
           deadline.aborted &&
           !tab.wc.isDestroyed() &&

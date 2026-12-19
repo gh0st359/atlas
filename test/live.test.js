@@ -29,7 +29,8 @@ test("invalid or ambiguous live instructions are rejected before approval", () =
     { url: "https://a:b@example.com" },
     { url, search: "example" },
     { search: " " },
-    { url, steps: Array(21).fill({ action: "click", target: "x" }) },
+    { url, steps: "click" },
+    { url, steps: [{ action: ["click"], target: "x" }] },
     ...[
       { action: "script", target: "console" },
       { action: "press", target: "button", value: "Control+S" },
@@ -88,4 +89,28 @@ test("the desktop capability is scoped to foreground Agent and Edit runs and req
   }).tools.get("browser");
   assert.ok(cli.schema.parameters.properties.device);
   await assert.rejects(cli.run({}), /required property 'url'/);
+});
+test("live action plans can progress beyond twenty steps with explicit approval labels", () => {
+  const steps = Array.from({ length: 40 }, (_, i) => ({
+    action: "check",
+    target: "Item " + i,
+  }));
+  steps.push(
+    { action: "doubleClick", target: "Details" },
+    { action: "uncheck", target: "Reminder" },
+  );
+  for (const value of [
+    "ArrowLeft",
+    "ArrowRight",
+    "Home",
+    "End",
+    "PageUp",
+    "PageDown",
+    "Escape",
+  ])
+    steps.push({ action: "press", target: "Panel", value });
+  const plan = planVisit({ url, steps });
+  assert.equal(approval(plan).items.length, steps.length);
+  assert.equal(approval(plan).items[40].label, "Double-click");
+  assert.equal(approval(plan).items[41].label, "Uncheck");
 });

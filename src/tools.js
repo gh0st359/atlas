@@ -223,7 +223,7 @@ export function toolbox(ctx) {
     if (ctx.liveBrowser) {
       add(
         "browser",
-        "Work in Atlas’s visible desktop browser. Omit url and search to observe or control the current tab. Use url for a new HTTP(S) page or search for a web query. Return page text and controls. Target an @reference, label, visible text or css:selector. fill replaces, type appends, select takes option text, press takes Enter/Space/Tab/ArrowUp/ArrowDown, scroll takes a target or up/down. expect waits for text. Actions and optional vision screenshot require approval. Never enter credentials or payment details.",
+        "Work in Atlas’s visible desktop browser. Omit url and search to observe or control the current tab. Use url for a new HTTP(S) page or search for a web query. Return page text and controls. Target an @reference, label, visible text or css:selector. fill replaces, type appends, select takes option text. Use check/uncheck to set a checkbox or switch, check for a radio, doubleClick to double-click. press accepts Enter, Escape, Space, Tab, arrows (ArrowLeft etc.), Home, End, PageUp, PageDown. scroll takes a target or up/down. expect waits for text. Inspect again after page changes. Actions and optional vision screenshot require approval. Never enter credentials or payment details.",
         schema(
           {
             url: string,
@@ -231,13 +231,15 @@ export function toolbox(ctx) {
             vision: { type: "boolean" },
             steps: {
               type: "array",
-              maxItems: 20,
               items: schema(
                 {
                   action: {
                     type: "string",
                     enum: [
                       "click",
+                      "doubleClick",
+                      "check",
+                      "uncheck",
                       "hover",
                       "fill",
                       "type",
@@ -276,7 +278,6 @@ export function toolbox(ctx) {
             vision: { type: "boolean" },
             steps: {
               type: "array",
-              maxItems: 20,
               items: schema(
                 {
                   action: {

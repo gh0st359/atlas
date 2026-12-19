@@ -5,12 +5,15 @@ import { installPageDriver } from "./live-page.js";
 
 const labels = {
   click: "Click",
+  doubleClick: "Double-click",
+  check: "Check",
+  uncheck: "Uncheck",
   hover: "Hover over",
   fill: "Fill",
   type: "Type in",
   press: "Press",
   scroll: "Scroll",
-  expect: "Check",
+  expect: "Wait for",
   select: "Select in",
 };
 export function planVisit(
@@ -27,10 +30,10 @@ export function planVisit(
   if (url === undefined && !currentURL)
     throw Error("No visible tab. Open an HTTP(S) URL or supply search.");
   const site = webSpec({ url: url === undefined ? currentURL : url }).url;
-  if (!Array.isArray(steps) || steps.length > 20)
-    throw Error("Use at most 20 browser actions.");
+  if (!Array.isArray(steps)) throw Error("Expected a list of browser actions.");
   const actions = steps.map(({ action, target, value }) => {
     if (
+      typeof action !== "string" ||
       !Object.hasOwn(labels, action) ||
       typeof target !== "string" ||
       !target.trim() ||
@@ -42,7 +45,20 @@ export function planVisit(
         throw Error("Supply a value of at most 2,000 characters.");
       if (
         action === "press" &&
-        !["Enter", "Tab", "Space", "ArrowUp", "ArrowDown"].includes(value)
+        ![
+          "Enter",
+          "Tab",
+          "Space",
+          "ArrowUp",
+          "ArrowDown",
+          "ArrowLeft",
+          "ArrowRight",
+          "Escape",
+          "Home",
+          "End",
+          "PageUp",
+          "PageDown",
+        ].includes(value)
       )
         throw Error("Unsupported key.");
     } else if (value !== undefined)
@@ -161,21 +177,47 @@ export async function drive(tab, plan, { signal, check, status, still }) {
         await pause(80);
       } while (true);
       check();
-      if (p.scrolled) {
-        await pause(still ? 25 : 480);
-      } else if (action !== "expect" && action !== "scroll") {
+      if (action !== "expect" && action !== "scroll") {
         wc.sendInputEvent({ type: "mouseMove", x: p.x, y: p.y });
-        await pause(still ? 16 : 46);
+        await pause(still ? 16 : 32);
         check();
         const coords = await call("prepare", step);
         check();
         if (!coords) throw Error("The document changed before input.");
-        if (action === "click") {
-          const event = { ...coords, button: "left", clickCount: 1 };
+        const click = (at, clickCount) => {
+          const event = { x: at.x, y: at.y, button: "left", clickCount };
           wc.sendInputEvent({ ...event, type: "mouseDown" });
           wc.sendInputEvent({ ...event, type: "mouseUp" });
+        };
+        if (action === "click" || action === "doubleClick") {
+          click(coords, 1);
+          if (action === "doubleClick") {
+            await pause(54);
+            check();
+            // Never replay the first click or re-resolve a replacement.
+            const next = await call("prepare", step);
+            check();
+            if (!next || next.x !== coords.x || next.y !== coords.y)
+              throw Error("The target changed after the first click.");
+            click(next, 2);
+          }
+        } else if (action === "check" || action === "uncheck") {
+          if (!coords.satisfied) {
+            click(coords, 1);
+            const until = performance.now() + 1200;
+            do {
+              await pause(32);
+              check();
+              if (await call("verify", step)) break;
+              if (performance.now() >= until)
+                throw Error(
+                  "Could not confirm the new state. Inspect the page again.",
+                );
+            } while (true);
+          }
         } else if (action === "press") {
-          const keyCode = value;
+          // Electron uses accelerator names (Right), the web page receives ArrowRight.
+          const keyCode = value.replace(/^Arrow/, "");
           wc.sendInputEvent({ type: "keyDown", keyCode });
           if (value === "Enter" || value === "Space")
             wc.sendInputEvent({
@@ -185,19 +227,25 @@ export async function drive(tab, plan, { signal, check, status, still }) {
           wc.sendInputEvent({ type: "keyUp", keyCode });
         } else if (action === "fill" || action === "type") {
           const parts = chunks(value, still);
-          for (const [i, part] of parts.entries()) {
-            if (i) await pause(21);
+          // Keep the cadence independent of renderer IPC latency, without
+          // queuing further keystrokes after takeover or a change of focus.
+          let next = performance.now();
+          for (const part of parts) {
+            const delay = next - performance.now();
+            if (delay > 0) await pause(delay);
             check();
+            next = performance.now() + 18;
             await call("insert", undefined, part);
           }
         }
       }
       completed++;
-      await pause(still ? 25 : action === "hover" ? 160 : 85);
+      if (action !== "scroll" && action !== "expect")
+        await pause(still ? 20 : action === "hover" ? 130 : 62);
       await ready();
     }
     status(plan.vision ? "Capturing page" : "Reading page", completed);
-    if (plan.steps.length && !still) await pause(145);
+    if (plan.steps.length && !still) await pause(85);
     check();
     const before = wc.getURL(),
       revision = tab.revision;

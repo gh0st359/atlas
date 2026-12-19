@@ -8,6 +8,10 @@ The terminal and desktop share a local profile. Open the same workspace folder i
 
 Choose **New session** to start a conversation. Open **Tools** to see the six specialist workspaces and pin the ones you use most. Search opens commands and conversations. Try typing “Lab”, “Usage” or “Routing” to jump straight to those settings. **Settings → Motion** follows your system preference or keeps the home landscape still.
 
+New chats get a short title from the opening request, generated locally without a second model call. Use **…** beside any chat to rename it or confirm deletion. Deleting a chat also removes its undo history and leaves the workspace files alone. Copy your prompt or Atlas’s answer with the button beneath the message.
+
+A task can keep making model requests until it finishes, you stop it, or it encounters an error. Long tasks can incur ongoing provider charges, especially with **Full access**. The terminal accepts optional `--steps` and `--tokens` budgets. Missions and Arena keep their separate time or token budgets.
+
 | Action | Mac | Windows and Linux |
 | --- | --- | --- |
 | Search commands and sessions | ⌘ K | Ctrl K |
@@ -32,7 +36,7 @@ Use **Tools → Visual workspace** for repeatable checks, window captures and sc
 
 ## Choose Agent permissions
 
-In the desktop composer, the shield beside **Agent** controls how Atlas asks for permission. On a narrow screen, select the shield icon. Copy an answer with the button below it. Workbench remains available in Tools. [See the permissions menu](agent-permissions.png).
+In the desktop composer, the shield beside **Agent** controls how Atlas asks for permission. On a narrow screen, select the shield icon. Workbench remains available in Tools. [See the permissions menu](agent-permissions.png).
 
 - **Default** asks before commands, changes and browser actions. You can inspect a request and allow it once or deny it.
 - **Full access** lets Atlas run tools without asking for each step. Select **Enable for this chat** only in a trusted folder. Commands can access files and networks with your account permissions, including outside the workspace. Atlas can use connected tools, update workspace memory, use signed-in tabs and send page contents and screenshots to your model without another prompt.
@@ -44,7 +48,7 @@ In the desktop app, select **Agent** and a model that supports tools. Try “Ope
 
 1. For an existing page, select **Use tab** in the browser footer. This starts a prompt and switches Chat or Plan to Agent. Agent can also use workspace tools. Finish the request, for example “fill in the trip name and choose Sunset. Stop before saving.”
 2. With default permissions, check the site address, actions, text to enter and what will be shared. **Allow once** authorizes just that request, including in Edit mode. A read also needs approval. **Deny** skips the request.
-3. Follow the blue pointer, highlighted target and live step count. Atlas can hover, click, replace or append text, choose an option, press common keys, scroll or check for a result. It can do up to 20 steps in one approval. Long text arrives in groups. Reduced motion skips pointer travel and inserts the text together.
+3. Follow the blue pointer, highlighted target and live step count. Atlas can hover, click, double-click, replace or append text, set checkboxes and switches, choose radio or list options, press navigation keys, scroll and check for a result. It can reach controls inside open web components and nested scroll areas. After scrolling, Atlas prioritizes controls in view. The browser timeout resets as each action starts. Long text arrives in groups. Reduced motion skips pointer travel and inserts the text together.
 4. Choose **Take over** or press **Esc** to stop the task. Switching away from the active tab or closing it also interrupts control. The page stays available after Take over. You can finish by hand or send a new request. Actions already sent to a site can take effect immediately.
 
 [Watch Atlas fill and save an itinerary](live-actions.mp4). The recording uses a local sample page and a scripted model response in the desktop app.

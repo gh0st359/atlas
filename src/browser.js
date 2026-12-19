@@ -55,8 +55,7 @@ export function webSpec({
     throw Error("Use an HTTP or HTTPS page without embedded credentials.");
   if (!Object.hasOwn(viewports, device))
     throw Error("Choose desktop, tablet or phone.");
-  if (!Array.isArray(steps) || steps.length > 20)
-    throw Error("Use at most 20 interactions.");
+  if (!Array.isArray(steps)) throw Error("Expected a list of browser actions.");
   const plan = steps.map(({ action, target, value }) => {
     if (
       !["click", "fill", "expect", "press", "scroll"].includes(action) ||
@@ -165,7 +164,12 @@ export async function browse(
         e.message.split("\n")[0],
     );
   }
-  const deadline = AbortSignal.any([signal, AbortSignal.timeout(90000)]);
+  const stalled = new AbortController();
+  const timer = setTimeout(
+    () => stalled.abort(Error("Browser action timed out.")),
+    90000,
+  );
+  const deadline = AbortSignal.any([signal, stalled.signal]);
   const stop = () => browser.close().catch(() => {});
   deadline.addEventListener("abort", stop, { once: true });
   try {
@@ -218,6 +222,7 @@ export async function browse(
     const log = [];
     for (const { action, target, value } of steps) {
       deadline.throwIfAborted();
+      timer.refresh();
       const element = target.startsWith("css:")
         ? page.locator("css=" + target.slice(4))
         : page.getByText(target, { exact: action !== "expect" });
@@ -306,6 +311,7 @@ export async function browse(
     save(base + ".json", rec);
     return { ...rec, path: base + ".png" };
   } finally {
+    clearTimeout(timer);
     deadline.removeEventListener("abort", stop);
     await browser.close().catch(() => {});
   }

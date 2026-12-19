@@ -260,6 +260,80 @@ try {
   await request({ vision: true });
   await allow();
   assert.equal(gotImage, true);
+  await remote(`
+    document.body.insertAdjacentHTML("beforeend",'<div id="fixture"><label><input type="checkbox" id="box">Reminder</label><label><input type="radio" id="radio">Sunrise</label><button id="toggle" role="switch" aria-checked="false">Alerts</button><div id="component"></div><div id="pane" style="height:68px;overflow:auto"><div style="height:195px"></div><button id="details">Details</button></div></div>');
+    window.toggles=0; window.doubles=0; window.keys=[];
+    box.onchange=()=>window.toggles++;
+    toggle.onclick=()=>toggle.setAttribute('aria-checked',toggle.getAttribute('aria-checked')==='false'?'true':'false');
+    details.ondblclick=()=>window.doubles++;
+    const inner=component.attachShadow({mode:"open"});
+    inner.innerHTML='<label for="q">Trip name</label><input id="q"><input type="password" aria-label="Secret code">';
+    inner.querySelector('#q').onkeydown=e=>window.keys.push(e.key);
+    void 0;
+  `);
+  await request({
+    steps: [
+      { action: "check", target: "Reminder" },
+      { action: "check", target: "Reminder" },
+      { action: "uncheck", target: "Reminder" },
+      { action: "check", target: "Sunrise" },
+      { action: "check", target: "Alerts" },
+      { action: "fill", target: "Trip name", value: "Ocean 🌊" },
+      { action: "press", target: "Trip name", value: "Home" },
+      { action: "press", target: "Trip name", value: "ArrowRight" },
+      { action: "doubleClick", target: "Details" },
+    ],
+  });
+  const advanced = await allow();
+  assert.match(advanced, /"completed":9/);
+  const fields = JSON.parse(advanced.split("\n").at(-1)).controls;
+  assert.equal(fields.find((c) => c.name === "Alerts").checked, true);
+  assert.equal(fields.find((c) => c.name === "Sunrise").checked, true);
+  assert.equal(fields.find((c) => c.name === "Reminder").checked, false);
+  assert.equal(
+    fields.some((c) => c.name === "Secret code"),
+    false,
+  );
+  assert.deepEqual(
+    await remote(
+      "({toggles,doubles,keys,text:component.shadowRoot.querySelector('#q').value,scrolled:pane.scrollTop>0})",
+    ),
+    {
+      toggles: 2,
+      doubles: 1,
+      keys: ["Home", "ArrowRight"],
+      text: "Ocean 🌊",
+      scrolled: true,
+    },
+  );
+  await request({ vision: true });
+  assert.match(await allow(), /protected fields/);
+  await request({
+    steps: [{ action: "fill", target: "Secret code", value: "no" }],
+  });
+  assert.match(await allow(), /Protected fields/);
+  await remote(
+    `details.onclick=()=>{details.outerHTML='<button onclick="window.doubles++">Details</button>'};void 0`,
+  );
+  await request({ steps: [{ action: "doubleClick", target: "Details" }] });
+  assert.match(await allow(), /target changed/);
+  assert.equal(await remote("doubles"), 1);
+  await remote(`fixture.remove();
+    document.body.insertAdjacentHTML("beforeend",'<div id="archive">'+Array.from({length:100},(_,i)=>'<p>'+('notes '.repeat(20))+'<button>Record '+i+'</button></p>').join('')+'</div>');void 0;`);
+  await request({
+    steps: [
+      { action: "scroll", target: "down" },
+      { action: "scroll", target: "Record 99" },
+    ],
+  });
+  const bottom = JSON.parse((await allow()).split("\n").at(-1));
+  assert.equal(bottom.scroll.above, true);
+  assert.ok(bottom.text.includes("Record 99"));
+  assert.ok(bottom.controls.some((c) => c.name === "Record 99"));
+  await remote("archive.remove()");
+  console.log(
+    "Stateful controls, web components, nested scrolling and double-click guards passed.",
+  );
   await request({});
   await remote("history.pushState(null,'','/changed')");
   assert.match(await allow(), /approved tab changed/);
