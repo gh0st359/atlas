@@ -2,7 +2,7 @@
 
 **A personal AI assistant for macOS, Windows and Linux.** Work with your files, ask Atlas to use a browser while you watch, draft a document or fix a bug. Choose a model on your computer or connect a provider you trust. Desktop and terminal share your sessions.
 
-**[Get Atlas 1.2.0 · Early access](https://github.com/gh0st359/atlas/releases/tag/v1.2.0)** · [Watch the launch film](docs/launch/move-the-moon-30s.mp4) · [Try the eclipse](docs/launch/README.md) · [First steps](#your-first-task) · [Model setup](docs/configuration.md)
+**[Get Atlas 1.2.0 · Early access](https://github.com/gh0st359/atlas/releases/tag/v1.2.0)** · [Watch the launch film](docs/launch/move-the-moon-30s.mp4) · [Try the eclipse](docs/launch/README.md) · [First steps](#your-first-task) · [Model setup](docs/configuration.md) · [Support Atlas on Ko-fi](https://ko-fi.com/henryhilf)
 
 ![A Lisbon itinerary beside a question about the trip budget in Atlas](docs/live-browser.png)
 

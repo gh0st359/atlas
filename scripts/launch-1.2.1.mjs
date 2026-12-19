@@ -135,7 +135,9 @@ async function main() {
   assert.equal(JSON.parse(read("package.json")).version, version);
   assert.equal(read("docs/releases/current").trim(), "1.2.0");
   assert.equal(git("status", "--porcelain"), "");
-  const body = git("show", revision + ":" + notes) + "\n";
+  const body =
+    git("show", revision + ":" + notes) +
+    "\n\n[Support Atlas on Ko-fi](https://ko-fi.com/henryhilf)\n";
   const build = api("actions/runs/" + native);
   checkRun(build, "desktop", revision);
   let attempt = build.run_attempt;
