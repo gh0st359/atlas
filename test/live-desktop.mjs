@@ -431,6 +431,9 @@ try {
   await finish();
   assert.equal(auth, undefined);
   console.log("Temporary key added, used and removed without saving.");
+  // Narrow windows hide the sidebar while the native browser is docked.
+  await button("Hide browser").click();
+  await page.locator(".recent").waitFor();
   const task = page.getByLabel("Task", { exact: true });
   const prompt =
     "Hi Atlas! Could you please help me compare trains to Porto?\nInclude  prices.";
