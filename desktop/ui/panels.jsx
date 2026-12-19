@@ -629,6 +629,7 @@ export function Modal({
   panel,
   show,
   data,
+  target,
   act,
   commands,
   preview,
@@ -648,7 +649,7 @@ export function Modal({
   useEffect(() => {
     if (panel === "Attach files") window.atlas.call("files").then(update);
   }, [panel]);
-  const [name, set] = useState(data.session?.title || "");
+  const [name, set] = useState(target?.title || "");
   const [notes, write] = useState(data.memory);
   let content;
   if (panel === "Workspace memory")
@@ -883,18 +884,23 @@ export function Modal({
       <form
         onSubmit={async (e) => {
           e.preventDefault();
-          if (await act("rename", name)) close();
+          if (name.trim() && (await act("rename", { ...target, name })))
+            close();
         }}
       >
         <input
           autoFocus
           required
+          aria-label="Session title"
+          maxLength={100}
           value={name}
           onChange={(e) => set(e.target.value)}
         />
         <div className="actions">
           <span />
-          <button className="primary">Save</button>
+          <button className="primary" disabled={!name.trim()}>
+            Save
+          </button>
         </div>
       </form>
     );
@@ -902,8 +908,8 @@ export function Modal({
     content = (
       <>
         <p>
-          Delete “{data.session.title}” and its undo history? Your files will
-          stay unchanged.
+          Delete “{target.title}” and its undo history? Your files will stay
+          unchanged.
         </p>
         <div className="actions">
           <span />
@@ -911,7 +917,7 @@ export function Modal({
           <button
             className="danger outline"
             onClick={async () => {
-              if (await act("remove")) close();
+              if (await act("remove", target)) close();
             }}
           >
             Delete permanently

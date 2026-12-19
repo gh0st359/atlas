@@ -84,13 +84,13 @@ const starters = [
   ],
 ];
 const api = window.atlas;
-function CopyText({ text }) {
+function CopyText({ text, label = "Copy response" }) {
   const [copied, set] = useState(false);
   return (
     <Btn
-      title={copied ? "Copied" : "Copy response"}
+      title={copied ? "Copied" : label}
       onClick={async () => {
-        await navigator.clipboard.writeText(text);
+        await api.call("copy-text", text);
         set(true);
         setTimeout(() => set(false), 1500);
       }}
@@ -125,13 +125,20 @@ function Thread({ browse, messages, draft, status, output, tool, busy }) {
         {messages.map((m, i) => {
           if (m.role === "user")
             return (
-              <div key={i} className="question">
-                {m.text}
-                {m.files?.map((f, i) => (
-                  <small key={i + f}>
-                    <Paperclip size={13} /> {f}
-                  </small>
-                ))}
+              <div key={i} className="promptTurn">
+                <div className="question">
+                  {m.text}
+                  {m.files?.map((f, i) => (
+                    <small key={i + f}>
+                      <Paperclip size={13} /> {f}
+                    </small>
+                  ))}
+                </div>
+                {m.text && (
+                  <div className="responseTools promptTools">
+                    <CopyText text={m.text} label="Copy prompt" />
+                  </div>
+                )}
               </div>
             );
           if (m.role === "notice") return <small key={i}>{m.text}</small>;
@@ -258,6 +265,55 @@ const tools = [
     detail: "Compare solutions, check and repair code",
   },
 ];
+function HistoryMenu({ menu: { anchor, row }, pop, manage }) {
+  const menu = useRef();
+  const { right, top, bottom } = anchor.getBoundingClientRect();
+  useEffect(() => {
+    const close = () => pop("");
+    window.addEventListener("resize", close);
+    menu.current.firstElementChild.focus({ preventScroll: true });
+    return () => window.removeEventListener("resize", close);
+  }, [anchor, pop]);
+  return (
+    <div
+      ref={menu}
+      role="menu"
+      aria-label={"Options for " + row.title}
+      className="popup historyMenu"
+      style={{
+        left: Math.max(8, right - 164),
+        ...(bottom + 108 <= window.innerHeight
+          ? { top: bottom + 4, bottom: "auto" }
+          : { bottom: window.innerHeight - top + 4 }),
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Tab") {
+          anchor.focus({ preventScroll: true });
+          pop("");
+        } else if (["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) {
+          e.preventDefault();
+          const { firstElementChild: first, lastElementChild: last } =
+            e.currentTarget;
+          (e.key === "Home" || (e.key !== "End" && e.target === last)
+            ? first
+            : last
+          ).focus();
+        }
+      }}
+    >
+      <button role="menuitem" onClick={() => manage("Rename session", row)}>
+        <TextCursorInput /> Rename
+      </button>
+      <button
+        role="menuitem"
+        className="danger"
+        onClick={() => manage("Delete session", row)}
+      >
+        <Trash2 /> Delete
+      </button>
+    </div>
+  );
+}
 function App() {
   const [pins, pin] = useState(() =>
     tools
@@ -286,6 +342,7 @@ function App() {
     grant(null);
   }, [d?.session?.id, d?.root, mode]);
   const [panel, show] = useState(""),
+    [target, setTarget] = useState(),
     [menu, pop] = useState(""),
     [sidebar, toggle] = useState(true),
     [review, inspect] = useState(false);
@@ -413,12 +470,12 @@ function App() {
             "workspace",
             "new",
             "open",
-            "remove",
             "fork",
             "timeline-branch",
             "arena-apply",
             "code-apply",
-          ].includes(op)
+          ].includes(op) ||
+          (op === "remove" && result.session?.id !== d.session?.id)
         ) {
           if (op === "workspace" && result.session?.id === d.session?.id)
             return result;
@@ -451,6 +508,19 @@ function App() {
     act("state");
     return api.subscribe((e) => {
       if (e.turnId && e.turnId !== activeTurn.current) return;
+      if (e.type === "session-title")
+        set((prev) =>
+          prev?.session?.id === e.row.id
+            ? {
+                ...prev,
+                session: { ...prev.session, ...e.row },
+                sessions: [
+                  e.row,
+                  ...prev.sessions.filter((t) => t.id !== e.row.id),
+                ],
+              }
+            : prev,
+        );
       if (e.type === "context")
         log(e.model + " · " + e.memories.length + " memories");
       if (e.type === "mission") setLive(e.status === "running" ? e.root : "");
@@ -495,8 +565,10 @@ function App() {
     function keys(e) {
       if (e.key === "Escape") {
         if (panel) show("");
-        else if (menu) pop("");
-        else if (busy) act("stop");
+        else if (menu) {
+          menu.anchor?.focus({ preventScroll: true });
+          pop("");
+        } else if (busy) act("stop");
         else if (wide) expand(false);
         else if (dock) hideBrowser();
         else if (view && !busy) navigate("");
@@ -727,6 +799,11 @@ function App() {
   function menuToggle(name) {
     pop(menu === name ? "" : name);
   }
+  function manage(panel, { id, title, updated } = s) {
+    setTarget({ root: d.root, id, title, updated });
+    pop("");
+    show(panel);
+  }
   function answer(allow) {
     act("answer", { id: ask.id, allow });
     confirm(null);
@@ -797,24 +874,52 @@ function App() {
                 </div>
               ))}
           </nav>
-          <div className="recent">
+          <div
+            className="recent"
+            onScroll={() => {
+              if (menu.anchor) pop("");
+            }}
+          >
             <h4>Sessions</h4>
             {d.sessions.length ? (
               d.sessions.map((t) => (
-                <button
+                <div
                   key={t.id}
-                  disabled={busy}
-                  className={!view && t.id === s?.id ? "current" : ""}
-                  onClick={() => act("open", t.id)}
+                  className={
+                    "sessionRow" + (!view && t.id === s?.id ? " current" : "")
+                  }
                 >
-                  <MessageSquare />
-                  <span>{t.title}</span>
-                </button>
+                  <button
+                    disabled={busy}
+                    title={t.title}
+                    onClick={() => act("open", t.id)}
+                  >
+                    <MessageSquare />
+                    <span>{t.title}</span>
+                  </button>
+                  <button
+                    className="trigger icon"
+                    disabled={busy}
+                    aria-label={"Options for " + t.title}
+                    aria-haspopup="menu"
+                    aria-expanded={menu.row?.id === t.id}
+                    onClick={(e) =>
+                      pop(
+                        menu.row?.id === t.id
+                          ? ""
+                          : { row: t, anchor: e.currentTarget },
+                      )
+                    }
+                  >
+                    <MoreHorizontal />
+                  </button>
+                </div>
               ))
             ) : (
               <div className="muted">Your sessions will appear here.</div>
             )}
           </div>
+          {menu.row && <HistoryMenu menu={menu} pop={pop} manage={manage} />}
           <footer>
             <button disabled={busy} onClick={() => show("Workspace")}>
               <FolderOpen />
@@ -962,7 +1067,7 @@ function App() {
                 </button>
                 {menu === "session" && (
                   <div className="popup session">
-                    <button onClick={() => (pop(""), show("Rename session"))}>
+                    <button onClick={() => manage("Rename session")}>
                       <TextCursorInput />
                       Rename
                     </button>
@@ -984,7 +1089,7 @@ function App() {
                     </button>
                     <button
                       className="danger"
-                      onClick={() => (pop(""), show("Delete session"))}
+                      onClick={() => manage("Delete session")}
                     >
                       <Trash2 />
                       Delete
@@ -1420,6 +1525,7 @@ function App() {
           {...{
             panel,
             show,
+            target,
             data: d,
             act,
             commands,

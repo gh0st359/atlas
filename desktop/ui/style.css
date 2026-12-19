@@ -258,8 +258,33 @@ kbd {
   color: var(--sub);
   max-width: 200px;
 }
+.sessionRow {
+  display: flex;
+  border-radius: 7px;
+}
+.sessionRow button:first-child {
+  min-width: 0;
+  flex: 1;
+  padding-right: 2px;
+}
+.sessionRow .icon {
+  justify-content: center;
+  width: 31px;
+  opacity: 0.65;
+}
+.sessionRow:hover,
+.sessionRow:has([aria-expanded="true"]),
 .recent .current {
   background: var(--hover);
+}
+.sessionRow button:first-child:hover {
+  background: transparent;
+}
+.sessionRow:is(:hover, :focus-within, .current) .icon,
+.sessionRow [aria-expanded="true"] {
+  opacity: 1;
+}
+.recent .current button:first-child {
   font-weight: 540;
 }
 footer {
@@ -468,6 +493,10 @@ input::placeholder {
   right: 0;
   width: 190px;
 }
+.popup.historyMenu {
+  position: fixed;
+  width: 164px;
+}
 .controls .anchor {
   position: static;
   flex: none;
@@ -657,10 +686,13 @@ label > select,
   padding: 28px 0;
   overflow-wrap: anywhere;
 }
+.promptTurn {
+  margin: 20px 0;
+}
 .question {
   width: fit-content;
   max-width: 85%;
-  margin: 20px 0 24px auto;
+  margin: 0 0 4px auto;
   border-radius: 17px 17px 4px 17px;
   background: var(--aside);
   padding: 12px 17px;
@@ -709,6 +741,10 @@ th {
 }
 .responseTools .icon {
   padding: 6px;
+}
+.promptTools {
+  justify-content: flex-end;
+  margin: 0 -6px 0 0;
 }
 .responseTools svg {
   width: 15px;

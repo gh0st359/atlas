@@ -1,3 +1,4 @@
+import { sessionTitle } from "./title.js";
 import { requestedSkill } from "./learning.js";
 import { randomUUID } from "node:crypto";
 import { memory, fresh, persist, exclusive } from "./store.js";
@@ -361,11 +362,16 @@ export async function run(
   if (mode !== "chat") input.extra += requestedSkill(available, prompt);
   return exclusive(session, async () => {
     fixIncomplete(session);
-    if (!session.messages.length)
-      session.title = prompt.trim().replace(/\s+/g, " ").slice(0, 64);
+    const autoTitle =
+      !session.messages.length && session.title === "New session";
+    if (autoTitle) session.title = sessionTitle(prompt, input.files);
     session.messages.push(input);
     session.model = model;
     persist(session);
+    if (autoTitle) {
+      const { id, title, updated } = session;
+      emit({ type: "session-title", row: { id, title, updated } });
+    }
     const ctx = {
       session,
       steer,

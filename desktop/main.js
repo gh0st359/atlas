@@ -14,6 +14,7 @@ import {
 import {
   app,
   BrowserWindow,
+  clipboard,
   desktopCapturer,
   ipcMain,
   powerMonitor,
@@ -150,6 +151,10 @@ function emit(e) {
 async function action(_, op, data) {
   if (!win || _.senderFrame !== win.webContents.mainFrame)
     throw Error("Invalid frame");
+  if (op === "copy-text") {
+    if (typeof data !== "string") throw Error("Expected text");
+    return clipboard.writeText(data);
+  }
   if (op.startsWith("web-")) return web(op, data);
   if (op === "steer") {
     if (!steering || !data?.trim()) throw Error("No running task");
@@ -366,15 +371,26 @@ async function action(_, op, data) {
       session = fork(session);
       break;
     case "rename":
-      await exclusive(session, () => {
-        session.title = data.slice(0, 100);
-        persist(session);
-      });
+    case "remove": {
+      if (!root || data?.root !== root)
+        throw Error("Select this workspace first.");
+      const target = session?.id === data.id ? session : open(root, data.id);
+      if (target.updated !== data.updated || target.title !== data.title)
+        throw Error("Session changed. Reopen the menu and try again.");
+      if (op === "rename") {
+        const title = typeof data.name === "string" ? data.name.trim() : "";
+        if (!title || title.length > 100 || /[\r\n]/.test(title))
+          throw Error("Enter a title of 1 to 100 characters.");
+        await exclusive(target, () => {
+          target.title = title;
+          persist(target);
+        });
+      } else {
+        await remove(target);
+        if (target === session) session = fresh(root);
+      }
       break;
-    case "remove":
-      await remove(session);
-      session = fresh(root);
-      break;
+    }
     case "files":
       return [...walk(root)];
     case "undo":
@@ -494,9 +510,14 @@ async function action(_, op, data) {
           signal: active.signal,
           emit: (event) =>
             emit(
-              ["delta", "message", "tool", "status", "output"].includes(
-                event.type,
-              )
+              [
+                "delta",
+                "message",
+                "tool",
+                "status",
+                "output",
+                "session-title",
+              ].includes(event.type)
                 ? { ...event, turnId: data.turnId }
                 : event,
             ),

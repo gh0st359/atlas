@@ -357,6 +357,63 @@ try {
   await finish();
   assert.equal(auth, undefined);
   console.log("Temporary key added, used and removed without saving.");
+  const task = page.getByLabel("Task", { exact: true });
+  const prompt =
+    "Hi Atlas! Could you please help me compare trains to Porto?\nInclude  prices.";
+  await page.keyboard.press(
+    process.platform === "darwin" ? "Meta+n" : "Control+n",
+  );
+  await task.fill(prompt);
+  await button("Send").click();
+  await finish();
+  await button("Compare trains to Porto").waitFor();
+  await button("Copy prompt").click();
+  await page.locator(".promptTools").getByTitle("Copied").waitFor();
+  assert.equal(
+    await app.evaluate(({ clipboard }) =>
+      clipboard.readText().replaceAll("\r\n", "\n"),
+    ),
+    prompt,
+  );
+  await task.fill("Keep this draft");
+  const old = page.locator(".sessionRow:not(.current) .trigger").first();
+  await old.click();
+  const menu = page.getByRole("menu");
+  await menu.getByText("Rename").waitFor();
+  await page.keyboard.press("Escape");
+  assert.ok(await old.evaluate((el) => document.activeElement === el));
+  await old.click();
+  await menu.getByText("Rename").click();
+  const title = page.getByLabel("Session title");
+  await title.fill("   ");
+  assert.ok(await button("Save").isDisabled());
+  await title.fill(" Lisbon ferry ");
+  await button("Save").click();
+  await button("Lisbon ferry").waitFor();
+  assert.equal(await task.inputValue(), "Keep this draft");
+  await button("Options for Lisbon ferry").click();
+  await menu.getByText("Delete").click();
+  await button("Cancel").click();
+  await button("Options for Lisbon ferry").click();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await button("Delete permanently").click();
+  await button("Lisbon ferry").waitFor({ state: "detached" });
+  assert.equal(await task.inputValue(), "Keep this draft");
+  assert.equal(await page.locator(".question").textContent(), prompt);
+  await button("Session options").click();
+  await page.locator(".popup.session").getByText("Rename").click();
+  await title.fill("Porto fares");
+  await button("Save").click();
+  await button("Porto fares").waitFor();
+  await button("Send").click();
+  await finish();
+  await button("Options for Porto fares").click();
+  await menu.getByText("Delete").click();
+  await button("Delete permanently").click();
+  await button("Porto fares").waitFor({ state: "detached" });
+  assert.equal(await page.locator(".question").count(), 0);
+  console.log("Prompt copy, titles, history menus and draft isolation passed.");
 } catch (e) {
   console.error(
     "last response",
