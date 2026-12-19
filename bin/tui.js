@@ -155,7 +155,9 @@ export class Terminal {
         this.output = "";
         break;
       case "status":
-        this.status = e.text + (e.step ? " · " + e.step + "/" + e.limit : "");
+        this.status =
+          e.text +
+          (e.step ? " · " + e.step + (e.limit ? "/" + e.limit : "") : "");
         break;
       case "context":
         this.routed = e.model;

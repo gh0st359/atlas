@@ -154,7 +154,7 @@ The example locates likely files, runs two independent investigations, then asks
 - Use 1–12 uniquely named stages. Put prerequisite IDs in `needs`. Unknown dependencies and cycles are rejected.
 - Choose `research` (default), `locate`, `diagnostics` or `patch`. At most one patch stage is allowed and it must be terminal. A patch uses a separate copy.
 - Put `model` on a model stage to pin a provider/model. Otherwise Atlas cycles through repeated `-m` arguments. Up to three independent non-patch stages run concurrently.
-- Each model stage defaults to 12 requests. `--steps` accepts 1–80. The mission shares an advisory limit of 90,000 reported tokens by default. Parallel requests, incomplete usage reporting and the final call may overshoot it.
+- Model stages have no request cap by default. Set an optional positive `--steps` budget per stage or leave **Requests per stage** blank in the desktop app. The mission shares an advisory limit of 90,000 reported tokens by default. Parallel requests, incomplete usage reporting and the final call may overshoot it.
 - The mission store lives under `~/.atlas/missions` by workspace. Prompts, evidence, activity and reports can contain confidential material. Protect your profile. The model credential vault does not encrypt session data.
 
 ## Inspect and refactor

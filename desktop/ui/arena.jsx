@@ -284,7 +284,7 @@ export function Arena({
       (!line || +line >= 1)
     : prompt.trim();
   const [repairs, retry] = useState(1),
-    [steps, limit] = useState(20),
+    [steps, limit] = useState(""),
     [tokens, budget] = useState(120000);
   const [confirm, ask] = useState(false);
   const updateHistory = () =>
@@ -385,7 +385,7 @@ export function Arena({
         check,
         repairs: local ? 0 : repairs,
         salvage: !local && salvage,
-        steps: local ? 20 : steps,
+        steps: local || !steps ? null : Number(steps),
         tokens: local ? 120000 : tokens,
         trusted,
       });
@@ -684,9 +684,9 @@ export function Arena({
                     <input
                       type="number"
                       min="1"
-                      max="100"
+                      placeholder="Unlimited"
                       value={steps}
-                      onChange={(e) => limit(+e.target.value)}
+                      onChange={(e) => limit(e.target.value)}
                     />
                   </label>
                   <label>

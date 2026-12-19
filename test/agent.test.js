@@ -444,3 +444,73 @@ test("a plan alone requires progress before another update", async () => {
     1,
   );
 });
+
+test("autonomous turns can continue past 30 requests and keep their title", async () => {
+  const s = fresh(root),
+    events = [];
+  for (let i = 0; i < 34; i++) queue.push(call("files", {}));
+  queue.push(answer("Done"));
+  const prompt = "Hello Atlas! Could you please review the release notes?";
+  assert.equal(
+    await run(s, { model, prompt, emit: (e) => events.push(e) }),
+    "Done",
+  );
+  const requests = events.filter((e) => e.type === "status" && e.step);
+  assert.equal(requests.at(-1).step, 35);
+  assert.equal(
+    s.messages.filter((m) => m.role === "tool" && !m.error).length,
+    34,
+  );
+  assert.equal(requests.at(-1).limit, null);
+  assert.equal(
+    events.find((e) => e.type === "session-title").row.title,
+    "Review release notes",
+  );
+  assert.equal(open(root, s.id).title, "Review release notes");
+  s.title = "My release";
+  queue.push(answer("OK"));
+  await run(s, { model, prompt: "A different task", steps: 300 });
+  assert.equal(open(root, s.id).title, "My release");
+});
+test("explicit budgets and stopping remain effective", async () => {
+  const s = fresh(root);
+  queue.push(call("files", {}));
+  await assert.rejects(
+    run(s, { model, prompt: "inspect", steps: 1 }),
+    /configured request budget/,
+  );
+  const ac = new AbortController();
+  queue.push(call("files", {}));
+  await assert.rejects(
+    run(s, {
+      model,
+      prompt: "inspect",
+      signal: ac.signal,
+      emit: (e) => {
+        if (e.type === "tool") ac.abort();
+      },
+    }),
+    { name: "AbortError" },
+  );
+  assert.equal(open(root, s.id).messages.at(-1).role, "tool");
+});
+test("compaction keeps the current task and steering through long tool chains", () => {
+  const messages = [
+    { role: "user", text: "Old project" },
+    { role: "assistant", text: "Done" },
+    { role: "user", text: "Current project" },
+    { role: "user", text: "Only use local docs", steering: true },
+  ];
+  for (let i = 0; i < 100; i++)
+    messages.push(
+      { role: "assistant", text: "Thinking", calls: [{ id: String(i) }] },
+      { role: "tool", name: "read", id: String(i), text: "x".repeat(150) },
+    );
+  const compact = context({ messages }, 180);
+  assert.match(compact[0].text, /Current task: Current project/);
+  assert.match(compact[0].text, /Latest user instruction: Only use local docs/);
+  assert.deepEqual(
+    compact.slice(-2).map((m) => m.role),
+    ["assistant", "tool"],
+  );
+});

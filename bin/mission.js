@@ -153,7 +153,7 @@ export async function missions(
     workflow: o.workflow,
     stages: custom?.stages,
     models: o.model ?? [catalog().selected],
-    steps: Number(o.steps ?? 12),
+    steps: o.steps === undefined ? null : Number(o.steps),
     tokens: Number(o.tokens ?? 90000),
     delay: duration(o.after),
     minutes: Number(o.minutes ?? 60),

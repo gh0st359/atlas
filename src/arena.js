@@ -270,7 +270,7 @@ export async function compete(
     check = "",
     salvage = false,
     repairs = 1,
-    steps = 20,
+    steps = null,
     tokens = 120000,
     reasoning = "off",
     signal = new AbortController().signal,
@@ -297,9 +297,7 @@ export async function compete(
   }
   for (const model of models) lookup(model);
   if (
-    !Number.isInteger(steps) ||
-    steps < 1 ||
-    steps > 100 ||
+    (steps !== null && (!Number.isSafeInteger(steps) || steps < 1)) ||
     !Number.isInteger(repairs) ||
     repairs < 0 ||
     repairs > 3 ||

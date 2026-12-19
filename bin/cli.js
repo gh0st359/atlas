@@ -129,7 +129,7 @@ const help =
   "  -f, --file path             Attach text or image (repeatable)\n" +
   "      --mode agent|chat|plan|edit  Ask first, chat without tools, read only, or auto-edit\n" +
   "      --reasoning level       off, low, medium or high\n" +
-  "      --steps number          Model request limit (default 30)\n" +
+  "      --steps number          Optional model request cap (default unlimited)\n" +
   "      --tokens number         Stop after reported token usage reaches limit\n" +
   "      --check command         Arena verification on fresh copies\n" +
   "      --repairs number        Arena retries after failed checks (0–3)\n" +
@@ -928,7 +928,7 @@ async function main() {
         model,
         mode,
         reasoning,
-        steps: Number(o.steps || 30),
+        steps: o.steps === undefined ? null : Number(o.steps),
         steer: () => notes.splice(0),
         tokens: o.tokens ? Number(o.tokens) : Infinity,
         emit,

@@ -298,7 +298,7 @@ export function enqueue(
     workflow = "investigate",
     stages,
     models = [],
-    steps = 12,
+    steps = null,
     tokens = 90000,
     delay = 0,
     every = 0,
@@ -314,7 +314,8 @@ export function enqueue(
     throw Error("Invalid model list");
   integer(minutes, 1, 1440, "minutes");
   integer(retries, 0, 3, "retries");
-  integer(steps, 1, 80, "step limit");
+  if (steps !== null)
+    integer(steps, 1, Number.MAX_SAFE_INTEGER, "request budget");
   integer(tokens, 1, 10000000, "token budget");
   integer(delay, 0, 31536000000, "delay in milliseconds");
   integer(runs, 1, 30, "runs");

@@ -200,7 +200,7 @@ export async function arenaCLI(
     repair,
     check: o.check,
     salvage: o.salvage,
-    steps: Number(o.steps ?? 20),
+    steps: o.steps === undefined ? null : Number(o.steps),
     repairs: Number(o.repairs ?? 1),
     tokens: Number(o.tokens ?? 120000),
     reasoning: o.reasoning || catalog().reasoning,

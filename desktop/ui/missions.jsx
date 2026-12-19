@@ -53,7 +53,7 @@ export function Missions(props) {
     [delay, after] = useState(0),
     [every, interval] = useState(0),
     [runs, limit] = useState(3),
-    [steps, setSteps] = useState(12),
+    [steps, setSteps] = useState(""),
     [tokens, setTokens] = useState(90000);
   const [remove, ask] = useState(false);
   const current = useRef(0);
@@ -109,7 +109,7 @@ export function Missions(props) {
         every,
         runs: every ? runs : 1,
         tokens,
-        steps,
+        steps: steps ? Number(steps) : null,
       });
       choose(result.id);
       setJob(result);
@@ -294,9 +294,9 @@ export function Missions(props) {
                           <input
                             type="number"
                             min="1"
-                            max="80"
+                            placeholder="Unlimited"
                             value={steps}
-                            onChange={(e) => setSteps(+e.target.value)}
+                            onChange={(e) => setSteps(e.target.value)}
                           />
                         </label>
                         <label>

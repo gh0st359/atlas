@@ -112,7 +112,6 @@ export async function serve(
           workflow: body.workflow,
           models: [model],
           minutes: 20,
-          steps: 10,
           tokens,
         });
         return send(202, { id: job.id, status: job.status });

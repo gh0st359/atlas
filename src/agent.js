@@ -120,6 +120,8 @@ function fixIncomplete(session) {
 export function context(session, limit = 90000) {
   // Never orphan a tool response. Keep the first goal and a compact activity ledger.
   const groups = [];
+  let goal = 0,
+    direction = -1;
   for (const msg of session.messages) {
     const { role, text, extra, turn, steering, ...other } = msg;
     const m =
@@ -127,6 +129,11 @@ export function context(session, limit = 90000) {
         ? { role: "user", text: "[Session event] " + text }
         : { ...other, role, text: text + (extra || "") };
     if (role !== "tool" || !groups.length) groups.push([]);
+    if (role === "user" && !steering) {
+      goal = groups.length - 1;
+      direction = -1;
+    } else if (role === "user" && steering && !msg.images?.length)
+      direction = groups.length - 1;
     groups.at(-1).push(m);
   }
   let size = 0,
@@ -147,20 +154,31 @@ export function context(session, limit = 90000) {
   }
   const messages = groups.slice(cut).flat();
   if (cut) {
-    const ledger = groups
-      .slice(0, cut)
-      .flat()
-      .map((m) =>
-        m.role === "tool"
-          ? m.name + ": " + clip(m.text, 120)
-          : m.role + ": " + clip(m.text, 400),
-      )
-      .join("\n");
+    // Only build the tail that fits. A long tool run may have thousands
+    // of older results, but the current request and latest steering matter.
+    let ledger = "";
+    for (let i = cut - 1; i >= 0 && ledger.length < 4000; i--) {
+      const history = groups[i]
+        .map((m) =>
+          m.role === "tool"
+            ? m.name + ": " + clip(m.text, 120)
+            : m.role + ": " + clip(m.text, 400),
+        )
+        .join("\n");
+      ledger = history + "\n" + ledger;
+    }
     messages.unshift({
       role: "user",
       text:
         "Original goal: " +
         clip(session.messages[0].text, 1500) +
+        (goal > 0 && goal < cut
+          ? "\nCurrent task: " + clip(groups[goal][0].text, 2500)
+          : "") +
+        (direction >= 0 && direction < cut
+          ? "\nLatest user instruction: " +
+            clip(groups[direction][0].text, 1500)
+          : "") +
         "\nEarlier activity (abridged):\n" +
         ledger.slice(-4000),
     });
@@ -186,7 +204,7 @@ async function loop(ctx) {
     const system = instructions(ctx);
     let lastEditError,
       planOnly = 0;
-    for (let i = 0; i < steps; i++) {
+    for (let i = 0; steps == null || i < steps; i++) {
       signal.throwIfAborted();
       if (ctx.budget.spent >= ctx.budget.limit)
         throw Error("Token budget reached. Continue with a new budget.");
@@ -288,7 +306,7 @@ async function loop(ctx) {
     }
     if (ctx.checked)
       return "Request limit reached. Review the verification result and patch.";
-    throw Error("Step limit reached. Continue in this session to resume.");
+    throw Error("Reached the configured request budget (" + steps + ").");
   } finally {
     await Promise.allSettled(clients.map((client) => client.close()));
   }
@@ -304,7 +322,7 @@ export async function run(
     screen,
     mode = "agent",
     reasoning = "off",
-    steps = 30,
+    steps = null,
     tokens = Infinity,
     steer,
     signal = new AbortController().signal,
@@ -317,9 +335,7 @@ export async function run(
     !(tokens === Infinity || (Number.isSafeInteger(tokens) && tokens > 0)) ||
     !modes.includes(mode) ||
     !efforts.includes(reasoning) ||
-    !Number.isInteger(steps) ||
-    steps < 1 ||
-    steps > 200
+    (steps !== null && (!Number.isSafeInteger(steps) || steps < 1))
   )
     throw Error("Invalid run settings");
   const names = [...files, ...picked.map((f) => f.name)];
@@ -401,7 +417,6 @@ export async function run(
             const answer = await loop({
               ...ctx,
               session: child,
-              steps: 6,
               worker: true,
               research: null,
               steer: null,
