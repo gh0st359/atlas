@@ -127,7 +127,7 @@ test("preview documentation links to the matching desktop and CLI packages", () 
   const version = read("docs/releases/current").trim();
   const rows = read("docs/releases/" + version + "-SHA256SUMS")
     .trimEnd()
-    .split("\n");
+    .split(/\r?\n/);
   assert.deepEqual(
     rows.map((row) => row.slice(66)),
     expected(version),
