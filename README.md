@@ -6,6 +6,8 @@
 
 ![A Lisbon itinerary beside a question about the trip budget in Atlas](docs/live-browser.png)
 
+[**Watch Atlas plan a day in Lisbon for two**](docs/launch/lisbon-for-two.mp4) · 45 seconds. Follow the cursor as Atlas checks the forecast, finds another boat after a sailing sells out and saves a calendar file. [How the demo works](docs/workflows.md#lisbon-for-two)
+
 ## Install
 
 > [!IMPORTANT]

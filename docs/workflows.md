@@ -53,6 +53,16 @@ The agent works in the same temporary browser profile as your open tabs. This ma
 
 Each tool call covers the main page on one origin. A link to a different origin needs a new request. Full access allows new requests automatically. Pages can still contact other services and submit data. Atlas targets visible controls in the main document. Embedded frames, unusual widgets, popups or sign-in redirects may require your help. A missing or ambiguous control can stop a sequence. Check the page before retrying any submission.
 
+### Lisbon for two
+
+[Watch the 45-second desktop demo](launch/lisbon-for-two.mp4) or download the [itinerary preview](launch/Lisbon.html) and open it offline. Switch between **Schedule** and **Budget** to see how the three stops add up.
+
+> Plan Saturday in Lisbon for two under €100. Check the weather, find a sunset boat ride and save a calendar file.
+
+Rain rules out the afternoon walk. The first sail sells out, but the 19:15 cruise still catches the 19:42 sunset. The three activities cost €86 for two. Atlas saves [Lisbon.ics](launch/Lisbon.ics) and checks the event times and costs in a local preview. The calendar contains three sample events for September 18, 2027. No reservations were made.
+
+We recorded Atlas Desktop 1.2.1 using a scripted model and local sample sites. The app performed 30 browser steps, including checks, and wrote the calendar file. The recording used **Full access** in an isolated test chat. Leave permissions on **Default** to review actions as you go. Prices, weather and availability are fictional.
+
 ## Let Atlas assemble a team
 
 In **Missions**, try **Decision brief** to compare proposals or **Build a team** to adapt the workflow to your goal. The coordinator designs two to four read-only research roles. Specialists use the Draft model, then a writer prepares the draft, a reviewer checks the claims, and a final editor revises it. Click any stage on the live diagram to inspect its work.
