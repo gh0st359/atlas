@@ -4,6 +4,8 @@
 
 **[Get Atlas 1.2.1 · Early access](https://github.com/gh0st359/atlas/releases/tag/v1.2.1)** · [Watch the launch film](docs/launch/move-the-moon-30s.mp4) · [Try the eclipse](docs/launch/README.md) · [First steps](#your-first-task) · [Model setup](docs/configuration.md) · [Support Atlas on Ko-fi](https://ko-fi.com/henryhilf)
 
+**[Watch Atlas fix a three-body simulation](docs/launch/gravity/gravity.mp4)** · [Break the orbit yourself](docs/launch/gravity/README.md) and run the same 1,000-orbit test.
+
 ![A Lisbon itinerary beside a question about the trip budget in Atlas](docs/live-browser.png)
 
 [**Watch Atlas plan a day in Lisbon for two**](docs/launch/lisbon-for-two.mp4) · 45 seconds. Follow the cursor as Atlas checks the forecast, finds another boat after a sailing sells out and saves a calendar file. [How the demo works](docs/workflows.md#lisbon-for-two)

@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Three Stars · Orbit Lab</title>
+<style>
+:root{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;background:#070a13;color:#f3f6ff;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0}button,select{color:inherit;font:inherit;cursor:pointer;border:0;background:transparent}
+main{position:relative;min-height:max(100svh,491px);overflow:hidden;display:flex;flex-direction:column}
+canvas{position:absolute;inset:0;height:100%;width:100%;touch-action:pan-y}
+header,aside,.bottom{position:relative;z-index:2}header{display:flex;align-items:center;justify-content:space-between;padding:clamp(16px,3vw,44px) 5% 12px}
+#kick{font-weight:550;color:#ffd795;border:1px solid #c9904a70;border-radius:40px;padding:7px 13px;font-size:13px;background:#251a11ab}header div,.bar,.left,.tabs,.stats{display:flex;align-items:center}
+header div{font-size:clamp(17px,3vw,30px);font-weight:560;letter-spacing:-.055em;gap:.48em}
+header svg{width:1.4em;color:#93baff}
+code,small{font:11px ui-monospace,"Courier New",monospace;color:#9bb0d5;letter-spacing:.06em}
+.tabs{font-size:13px;color:#aab6d0;padding:4px;gap:3px;border-radius:22px;border:1px solid #273044;background:#111827c7}
+.tabs button{padding:8px 14px;border-radius:18px;font-weight:500}.tabs .on{color:white;background:#334366}
+aside{margin:0 5%;display:flex;align-items:center;justify-content:space-between;gap:5px;line-height:1.5;color:#a2b0ce;font-size:13px}
+.bottom{margin-top:auto;padding:0 5% clamp(18px,3vw,40px)}
+.stats{gap:6%;margin:12px 0 21px}.stats>div{flex:1;white-space:nowrap}
+strong{font-size:clamp(17px,3.7vw,30px);display:block;font-weight:490;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+small{font-size:clamp(9px,1.8vw,12px);text-transform:uppercase;line-height:2}
+.bar{justify-content:space-between;gap:12px}.left{gap:14px}
+#pause,#reset,#speed{height:38px;min-width:30px;text-align:center;color:#d4daee;font-size:17px}#speed{font-size:14px;color:#afc3ef;background:#10182b;border:1px solid #293550;border-radius:10px;padding:0 7px}
+#run{font-weight:600;letter-spacing:-.02em;background:#e4efff;color:#0a1833;border-radius:26px;padding:13px 21px;font-size:14px}
+button:hover{filter:brightness(1.13)}
+button:focus-visible,select:focus-visible{outline:2px solid #8aabfc;outline-offset:3px}
+#state.ready{color:#8bedd5}#state.fail{color:#ff966c}#state{color:#b9cfff}
+details{padding:28px 5%;font-size:14px;color:#adb8cd;background:#0c1120;line-height:1.6}summary{cursor:pointer;color:#e8f1ff}details p{max-width:72ch}
+@media(max-width:520px){.tabs{font-size:12px}.tabs button{padding:7px 10px}.stats{gap:4%}.left{gap:5px}#run{padding:12px 14px;font-size:13px}header{padding-bottom:6px}aside{font-size:12px}}
+</style>
+<main>
+<canvas aria-label="Three equal masses interacting under Newtonian gravity"></canvas>
+<header><div><svg viewBox="0 0 40 40" stroke="currentColor" stroke-width="2" fill="none"><ellipse cx="20" cy="20" rx="18" ry="8" transform="rotate(-38 20 20)"/><ellipse cx="20" cy="20" rx="18" ry="8" transform="rotate(38 20 20)"/><circle cx="20" cy="20" r="3" fill="currentColor"/></svg>Orbit Lab</div>
+<div class="tabs"><button id="before">Euler</button><button id="after" class="on">Yoshida</button></div></header>
+<aside><span id="caption">Three equal masses</span><button id="kick">Break the orbit</button></aside>
+<div class="bottom">
+<div class="stats">
+<div><small>Periods</small><strong id="periods">0.00</strong></div>
+<div><small>Peak |ΔE/E₀|</small><strong id="drift">0</strong></div>
+<div><small>Energy test</small><strong id="state" aria-live="polite">Live</strong></div></div>
+<div class="bar"><div class="left">
+<button id="pause" aria-label="Pause">Ⅱ</button><button id="reset" aria-label="Reset">↺</button>
+<select id="speed" aria-label="Speed"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="8">8×</option></select></div>
+<button id="run">Test 1,000 orbits</button></div>
+</div></main>
+<details><summary>About this experiment</summary>
+<p>The three colored points have equal mass. They follow the Newtonian figure-eight choreography in a plane, in units with G = m = 1. The stars and trails illustrate point masses. Radii and colors are artistic.</p>
+<p>The reference period is 6.325913982926261 time units. Both methods take 2,048 steps per period. The fourth-order Yoshida method computes three sets of forces per step. Forward Euler computes one. This is a fixed-step comparison, not a speed test.</p>
+<p>Use the test button to reset and integrate 1,000 reference periods. At each step we compare total energy to the starting value. Passing means the largest relative error stays below 10⁻⁹. The energy test alone cannot guarantee an accurate path. The accompanying Node tests also check the positions at period boundaries, momentum and reversibility.</p>
+<p>Use Break the orbit to multiply the current velocities by 1.65. This adds real kinetic energy to the model. The test always restarts from the original initial conditions. Choose a method or press reset to restart. Tails show the most recent portion of each path. The camera zooms out when the paths grow. This experiment runs entirely in your browser.</p>
+</details>
+<script>
+'use strict';
+// Equal point masses. G = m = 1. The velocity is tuned for the figure eight.
+const period = 6.325913982926261;
+const resolution = 2048;
+const dt = period / resolution;
+
+function initial() {
+  const u = 0.3471168881189274, v = 0.5327249453880365;
+  return new Float64Array([1, 0, -1, 0, 0, 0, u, v, u, v, -2*u, -2*v]);
+}
+
+const force = new Float64Array(6);
+function acceleration(y) {
+  force.fill(0);
+  for (let i = 0; i < 6; i += 2) {
+    for (let j = i + 2; j < 6; j += 2) {
+      const x = y[j] - y[i], z = y[j+1] - y[i+1];
+      const r2 = x*x + z*z;
+      const f = 1 / (r2 * Math.sqrt(r2));
+      force[i] += x*f; force[i+1] += z*f;
+      force[j] -= x*f; force[j+1] -= z*f;
+    }
+  }
+  return force;
+}
+
+function energy(y) {
+  let e = 0;
+  for (let i = 0; i < 6; i += 2) {
+    e += 0.5 * (y[i+6]**2 + y[i+7]**2);
+    for (let j = i + 2; j < 6; j += 2) {
+      e -= 1 / Math.sqrt((y[i]-y[j])**2 + (y[i+1]-y[j+1])**2);
+    }
+  }
+  return e;
+}
+
+function euler(y, h) {
+  const a = acceleration(y);
+  for (let i = 0; i < 6; i++) {
+    y[i] += h * y[i+6];
+    y[i+6] += h * a[i];
+  }
+}
+
+function drift(y, h) {
+  for (let i = 0; i < 6; i++) y[i] += h * y[i+6];
+}
+
+function kick(y, h) {
+  const a = acceleration(y);
+  for (let i = 0; i < 6; i++) y[i+6] += h * a[i];
+}
+
+// Fourth-order Yoshida composition. Fuse the adjacent half-drifts.
+const w = 1 / (2 - Math.cbrt(2));
+const u = 1 - 2*w;
+function step(y, h) {
+  drift(y, w*h/2);
+  kick(y, w*h);
+  drift(y, (w + u)*h/2);
+  kick(y, u*h);
+  drift(y, (u + w)*h/2);
+  kick(y, w*h);
+  drift(y, w*h/2);
+}
+
+const $=id=>document.getElementById(id);
+const c=document.querySelector('canvas'),g=c.getContext('2d');
+let W,H,D=1,mode=step,playing=!matchMedia('(prefers-reduced-motion:reduce)').matches;
+let y,E0,peak,N,clock=0,last=0,testing=false,generation=0,focus=1.24;
+let tails=[[],[],[]];
+const colors=['#ffa644','#66c9ff','#ac98ff'];
+let seed=19;
+const random=()=> (seed=seed*48271%2147483647)/2147483647;
+const stars=Array.from({length:1100},()=>[random(),random(),random()**4*1.25,random()]);
+function resize(){
+ D=Math.min(2,devicePixelRatio);W=c.clientWidth;H=c.clientHeight;
+ c.width=W*D;c.height=H*D;g.scale(D,D);
+}
+function check(){
+ $('pause').textContent=playing?'Ⅱ':'▶';
+ $('pause').ariaLabel=playing?'Pause':'Play';
+ $('periods').textContent=N===2048000?'1,000':(N/resolution).toFixed(2);
+ $('drift').textContent=peak?peak.toExponential(2):'0';
+ const finished=!testing&&N===2048000;
+ $('state').textContent=testing?'Testing':finished?(peak<1e-9?'Passed':'Failed'):(playing?'Live':'Paused');
+ $('state').className=finished?(peak<1e-9?'ready':'fail'):'';
+ $('run').disabled=testing;
+}
+function select(m,autoplay=playing){
+ generation++;playing=autoplay;testing=false;mode=m;
+ $('after').classList.toggle('on',m===step);$('before').classList.toggle('on',m===euler);
+ $('after').setAttribute('aria-pressed',m===step);$('before').setAttribute('aria-pressed',m===euler);
+ $('caption').textContent='Three equal masses';$('kick').textContent='Break the orbit';
+ N=0;y=initial();E0=energy(y);peak=0;clock=0;tails=[[],[],[]];focus=1.24;check();draw();
+}
+function advance(n){
+ for(let k=0;k<n;k++){
+  mode(y,dt);N++;peak=Math.max(peak,Math.abs((energy(y)-E0)/E0));
+  if(N%16===0)for(let i=0;i<3;i++){
+    const p=tails[i];p.push([y[2*i],y[2*i+1]]);if(p.length>70)p.shift();
+  }
+ }
+}
+function draw(){
+ g.globalCompositeOperation='source-over';g.fillStyle='#070a13';g.fillRect(0,0,W,H);
+ const cx=W/2,cy=H*.48-13,scale=Math.min(W*.45,(H-207)*.95);
+ let max=1.24;
+ for(let i=0;i<3;i++)max=Math.max(max,Math.hypot(y[i*2],y[2*i+1])*1.13);
+ focus=Math.max(max,focus*.997);const unit=scale/focus;
+ const coord=(x,z)=>[cx+unit*(.97000436*x+.24308753*z),cy-unit*(.97000436*z-.24308753*x)];
+ const glow=(x,z,r,col,amount=1)=>{
+  g.globalAlpha=amount;const grad=g.createRadialGradient(x,z,0,x,z,r);
+  grad.addColorStop(0,col);grad.addColorStop(.25,col+'64');grad.addColorStop(.62,col+'16');grad.addColorStop(1,col+'00');
+  g.fillStyle=grad;g.fillRect(x-r,z-r,2*r,2*r);g.globalAlpha=1;
+ };
+ glow(cx,cy,W*.58,'#1e3a75',.35);
+ g.fillStyle='#cadaff';
+ for(const [x,z,r,b]of stars){g.globalAlpha=.18+.63*b;g.fillRect(x*W,z*H,r,r)}
+ g.globalAlpha=1;
+ g.globalCompositeOperation='lighter';g.lineCap='round';
+ for(let i=0;i<3;i++){
+  const b=tails[i],col=colors[i];g.strokeStyle=col;
+  for(let j=1;j<b.length;j++){
+    const f=j/b.length;g.beginPath();g.moveTo(...coord(...b[j-1]));g.lineTo(...coord(...b[j]));
+    g.globalAlpha=f*.54;g.lineWidth=.55+2.2*f;g.stroke();g.globalAlpha=f*.06;g.lineWidth=9;g.stroke();
+  }
+  const [x,z]=coord(y[i*2],y[i*2+1]),r=Math.min(17,Math.max(5,unit*.041));
+  glow(x,z,r*12,col,.37);glow(x,z,r*4,col,.72);glow(x,z,r*1.7,col);
+  g.globalAlpha=.97;g.fillStyle=col;g.beginPath();g.arc(x,z,r,0,Math.PI*2);g.fill();
+  glow(x,z,r,'#fff4df',.75);
+ }
+ g.globalAlpha=1;
+}
+$('kick').onclick=()=>{
+ if($('kick').textContent==='Restore orbit'){select(mode,true);return}
+ if(testing||!playing)select(mode,true);
+ for(let i=6;i<12;i++)y[i]*=1.65;
+ E0=energy(y);peak=0;N=0;
+ $('caption').textContent='Velocity × 1.65';$('kick').textContent='Restore orbit';
+};
+$('after').onclick=()=>select(step,true);$('before').onclick=()=>select(euler,true);
+$('reset').onclick=()=>select(mode,false);
+$('pause').onclick=()=>{if(testing)generation++;testing=false;playing=!playing;check()};
+$('run').onclick=()=>{
+ select(mode,false);testing=true;const id=generation;
+ const batch=()=>{if(id!==generation)return;advance(Math.min(32768,2048000-N));
+  testing=N<2048000;check();draw();if(testing)requestAnimationFrame(batch);
+ };batch()
+};
+function loop(t){
+ const elapsed=last?Math.min(70,t-last):0;last=t;
+ if(playing){
+  clock+=elapsed*resolution*Number($('speed').value)/3850;
+  const n=Math.floor(clock);clock-=n;advance(n);draw();check();
+ }
+ requestAnimationFrame(loop);
+}
+resize();select(mode);new ResizeObserver(()=>{resize();draw()}).observe(c);
+requestAnimationFrame(loop);
+</script></html>
